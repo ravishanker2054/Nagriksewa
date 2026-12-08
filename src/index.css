@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --ns-navy: #102A43;
+    --ns-green: #159447;
+    --ns-blue: #2385D1;
+    --ns-bg: #F5F8FC;
+    --ns-white: #FFFFFF;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Public Sans', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+    background-color: #F5F8FC;
+    color: #102A43;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', system-ui, sans-serif;
+  }
+
+  .font-mono-tabular {
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .ns-marquee-wrap {
+    overflow-x: auto !important;
+  }
+
+  .ns-marquee-track,
+  .ns-service-marquee-track {
+    animation: none !important;
+  }
+
+  .ns-marquee-dup {
+    display: none !important;
+  }
+}
+
+@keyframes ns-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.ns-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: ns-marquee 58s linear infinite;
+}
+
+.ns-service-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: ns-marquee 38s linear infinite;
+}
+
+.ns-marquee-wrap:hover .ns-marquee-track,
+.ns-marquee-wrap:focus-within .ns-marquee-track,
+.ns-marquee-wrap:hover .ns-service-marquee-track,
+.ns-marquee-wrap:focus-within .ns-service-marquee-track {
+  animation-play-state: paused;
+}
+
