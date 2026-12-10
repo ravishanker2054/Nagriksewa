@@ -6,6 +6,7 @@ import {
   type User,
 } from 'firebase/auth';
 import { auth, googleAuthProvider } from '../lib/firebase';
+import { apiUrl, parseJsonResponse } from '../lib/api';
 
 export type UserRole =
   | 'super_admin'
@@ -97,7 +98,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (token) {
         headers.set('Authorization', `Bearer ${token}`);
       }
-      return fetch(input, { ...init, headers });
+      const target = typeof input === 'string' && input.startsWith('/api/') ? apiUrl(input) : input;
+      return fetch(target, { ...init, headers });
     },
     []
   );
@@ -116,11 +118,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isLocalSessionRef.current = false;
       const token = await firebaseUser.getIdToken();
       tokenRef.current = token;
-      const res = await fetch('/api/me', {
+      const res = await fetch(apiUrl('/api/me'), {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (res.ok) {
-        const data = await res.json();
+      const data = res.ok
+        ? await parseJsonResponse<{ profile: UserProfile; unreadNotifications?: number }>(res)
+        : null;
+      if (data?.profile) {
         setProfile(data.profile);
         setUnreadNotifications(data.unreadNotifications ?? 0);
       }
@@ -155,13 +159,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signInWithEmail = async (identifier: string, password: string) => {
-    const res = await fetch('/api/auth/login', {
+    const res = await fetch(apiUrl('/api/auth/login'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identifier, password }),
     });
-    const data = await res.json();
-    if (!res.ok) {
+    const data = await parseJsonResponse<{
+      token?: string;
+      profile?: UserProfile;
+      unreadNotifications?: number;
+      error?: string;
+    }>(res);
+    if (!data) {
+      throw new Error('Authentication server is unavailable in static preview mode.');
+    }
+    if (!res.ok || !data.token || !data.profile) {
       throw new Error(data.error || 'Unable to sign in.');
     }
     if (auth.currentUser) {
@@ -179,13 +191,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const registerWithDetails = async (payload: RegisterPayload) => {
-    const res = await fetch('/api/auth/register', {
+    const res = await fetch(apiUrl('/api/auth/register'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    const data = await res.json();
-    if (!res.ok) {
+    const data = await parseJsonResponse<{
+      token?: string;
+      profile?: UserProfile;
+      unreadNotifications?: number;
+      error?: string;
+    }>(res);
+    if (!data) {
+      throw new Error('Registration server is unavailable in static preview mode.');
+    }
+    if (!res.ok || !data.token || !data.profile) {
       throw new Error(data.error || 'Registration failed.');
     }
     if (auth.currentUser) {

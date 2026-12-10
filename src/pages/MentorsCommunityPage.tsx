@@ -18,6 +18,8 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { getSafeUrl } from '../lib/media';
+import { parseJsonResponse } from '../lib/api';
+import { getStaticPartnerByUid, getStaticPartners } from '../lib/staticBootstrap';
 import { CommunityFeedSection } from '../components/CommunityFeedSection';
 import { SafeImage } from '../components/SafeImage';
 import { SeoHead } from '../components/SeoHead';
@@ -126,10 +128,17 @@ export function MentorsCommunityPage() {
     try {
       const qParam = searchQuery.trim() ? `?q=${encodeURIComponent(searchQuery.trim())}` : '';
       const res = await authFetch(`/api/partners${qParam}`);
-      if (res.ok) {
-        const data = await res.json();
-        setPartners(data.partners || data.mentors || []);
+      const data = res.ok
+        ? await parseJsonResponse<{ partners?: MentorCard[]; mentors?: MentorCard[] }>(res)
+        : null;
+      const list = data?.partners || data?.mentors;
+      if (Array.isArray(list)) {
+        setPartners(list);
+      } else {
+        setPartners(getStaticPartners(searchQuery));
       }
+    } catch {
+      setPartners(getStaticPartners(searchQuery));
     } finally {
       setLoadingList(false);
     }
@@ -143,12 +152,13 @@ export function MentorsCommunityPage() {
     setLoadingList(true);
     try {
       const res = await authFetch(`/api/partners/${encodeURIComponent(decodedUid)}`);
-      if (res.ok) {
-        const data = await res.json();
-        setSelectedPartner(data.partner || data.mentor || null);
-      } else {
-        setSelectedPartner(null);
-      }
+      const data = res.ok
+        ? await parseJsonResponse<{ partner?: MentorCard; mentor?: MentorCard }>(res)
+        : null;
+      const found = data?.partner || data?.mentor || getStaticPartnerByUid(decodedUid);
+      setSelectedPartner(found || null);
+    } catch {
+      setSelectedPartner(getStaticPartnerByUid(decodedUid));
     } finally {
       setLoadingList(false);
     }

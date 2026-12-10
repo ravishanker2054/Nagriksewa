@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { CheckCircle2, ShieldCheck } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useData } from '../context/DataContext';
+import { apiUrl, parseJsonResponse } from '../lib/api';
 import { SeoHead } from '../components/SeoHead';
 import { SocialAppLinks } from '../components/SocialAppLinks';
 
@@ -114,17 +115,25 @@ export function ContactPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const res = await fetch('/api/support', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(form),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setError(data.error || 'Failed to send message.');
-      return;
+    try {
+      const res = await fetch(apiUrl('/api/support'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      });
+      const data = await parseJsonResponse<{ error?: string }>(res);
+      if (!data) {
+        setError(t('Support submission server is unavailable in static preview mode.', 'स्ट्याटिक प्रिभ्युमा सपोर्ट फारम उपलब्ध छैन।'));
+        return;
+      }
+      if (!res.ok) {
+        setError(data.error || 'Failed to send message.');
+        return;
+      }
+      setSent(true);
+    } catch {
+      setError(t('Unable to send message right now.', 'अहिले सन्देश पठाउन सकिएन।'));
     }
-    setSent(true);
   };
 
   return (

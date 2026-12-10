@@ -22,6 +22,8 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useData, type NewsItem } from '../context/DataContext';
 import { getSafeUrl } from '../lib/media';
+import { parseJsonResponse } from '../lib/api';
+import { getStaticCommunityPosts } from '../lib/staticBootstrap';
 import { RichMediaViewer } from './RichMediaViewer';
 import { SafeImage } from './SafeImage';
 
@@ -208,6 +210,18 @@ export function CommunityFeedSection({
 
   const loadFeed = useCallback(async () => {
     setLoadingFeed(true);
+    const applyStatic = () => {
+      setPosts(
+        getStaticCommunityPosts({
+          scope,
+          topic,
+          authorUid,
+          q: searchTerm.trim(),
+        })
+      );
+      setFollowingUids([]);
+    };
+
     try {
       const params = new URLSearchParams();
       const apiScope = scope === 'notices' ? 'all' : scope;
@@ -217,13 +231,17 @@ export function CommunityFeedSection({
       if (searchTerm.trim()) params.set('q', searchTerm.trim());
 
       const res = await authFetch(`/api/community/feed?${params.toString()}`);
-      if (res.ok) {
-        const data = await res.json();
-        setPosts(data.posts || []);
+      const data = res.ok
+        ? await parseJsonResponse<{ posts?: CommunityPostItem[]; followingUids?: string[] }>(res)
+        : null;
+      if (data && Array.isArray(data.posts)) {
+        setPosts(data.posts);
         setFollowingUids(data.followingUids || []);
+      } else {
+        applyStatic();
       }
-    } catch (err) {
-      console.error('Failed to load community feed:', err);
+    } catch {
+      applyStatic();
     } finally {
       setLoadingFeed(false);
     }

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="icon" type="image/x-icon" href="%BASE_URL%favicon.ico" />
     <title>NagrikSewa – नागरिक सेवा | Nepal Digital Citizen Service Partner</title>
     <meta
       name="description"
@@ -45,6 +45,23 @@
     </script>
   </head>
   <body class="bg-[#F5F8FC] text-[#102A43] antialiased">
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var spaPath = params.get('__spa_p');
+        if (spaPath) {
+          params.delete('__spa_p');
+          var base = window.location.pathname.replace(/\/+$/, '');
+          var restQuery = params.toString();
+          var nextUrl =
+            base +
+            spaPath +
+            (restQuery ? (spaPath.indexOf('?') >= 0 ? '&' : '?') + restQuery : '') +
+            window.location.hash;
+          window.history.replaceState(null, '', nextUrl);
+        }
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

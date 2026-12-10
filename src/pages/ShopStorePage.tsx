@@ -25,6 +25,7 @@ import {
 import { useData, type ShopProductItem } from '../context/DataContext';
 import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
+import { getSafeUrl } from '../lib/media';
 import { RichMediaViewer } from '../components/RichMediaViewer';
 
 function getCategoryIcon(slug: string) {
@@ -226,7 +227,7 @@ export function ShopStorePage() {
           <div className="lg:col-span-6">
             <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 aspect-[16/9] shadow-sm">
               <img
-                src="/src/assets/images/shop_hero_lifestyle_1796490723046.jpg"
+                src={getSafeUrl('/src/assets/images/shop_hero_lifestyle_1796490723046.jpg')}
                 alt={t('NagrikSewa Curated Shop Showcase', 'नागरिक सेवा सपिङ प्रदर्शनी')}
                 className="w-full h-full object-cover"
               />

@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { AssistanceTypeItem } from '../lib/applicantProfile';
+import { apiUrl, parseJsonResponse } from '../lib/api';
+import { getStaticBootstrapData } from '../lib/staticBootstrap';
 
 export interface Province {
   id: number;
@@ -665,11 +667,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
 
   const refreshData = useCallback(async () => {
-    try {
-      setError(null);
-      const res = await fetch('/api/bootstrap');
-      if (!res.ok) throw new Error('Unable to load NagrikSewa directory data.');
-      const data = await res.json();
+    const applyPayload = (data: ReturnType<typeof getStaticBootstrapData>) => {
       setProvinces(data.provinces || []);
       setDistricts(data.districts || []);
       setMunicipalities(data.municipalities || []);
@@ -698,8 +696,21 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (data.siteSettings) {
         setSiteSettings({ ...DEFAULT_SITE_SETTINGS, ...data.siteSettings });
       }
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Directory load failed.');
+    };
+
+    try {
+      setError(null);
+      const res = await fetch(apiUrl('/api/bootstrap'));
+      const data = res.ok
+        ? await parseJsonResponse<ReturnType<typeof getStaticBootstrapData>>(res)
+        : null;
+      if (data && Array.isArray(data.provinces) && data.provinces.length > 0) {
+        applyPayload(data);
+      } else {
+        applyPayload(getStaticBootstrapData());
+      }
+    } catch {
+      applyPayload(getStaticBootstrapData());
     } finally {
       setLoading(false);
     }

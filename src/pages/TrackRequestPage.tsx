@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { formatNepaliStatus } from '../i18n/translations';
+import { apiUrl, parseJsonResponse } from '../lib/api';
 import { SeoHead } from '../components/SeoHead';
 
 interface TrackedResult {
@@ -60,8 +61,13 @@ export function TrackRequestPage() {
     setError(null);
     setResult(null);
     try {
-      const res = await fetch(`/api/track?ref=${encodeURIComponent(clean)}`);
-      const data = await res.json();
+      const res = await fetch(apiUrl(`/api/track?ref=${encodeURIComponent(clean)}`));
+      const data = await parseJsonResponse<TrackedResult & { error?: string }>(res);
+      if (!data) {
+        throw new Error(
+          t('Live tracking server is unavailable in static preview mode.', 'स्ट्याटिक प्रिभ्युमा लाइभ ट्र्याकिङ सर्भर उपलब्ध छैन।')
+        );
+      }
       if (!res.ok) throw new Error(data.error || 'Reference not found.');
       setResult(data);
     } catch (err: unknown) {

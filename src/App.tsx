@@ -47,13 +47,15 @@ function ScrollToTop() {
   return null;
 }
 
+const ROUTER_BASENAME = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '') || '/';
+
 export default function App() {
   return (
     <LanguageProvider>
       <AuthProvider>
         <DataProvider>
           <CartProvider>
-            <BrowserRouter>
+            <BrowserRouter basename={ROUTER_BASENAME === '/' ? undefined : ROUTER_BASENAME}>
               <ScrollToTop />
               <div className="min-h-screen flex flex-col bg-[#F5F8FC] text-[#102A43]">
                 <Header />

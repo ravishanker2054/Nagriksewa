@@ -642,7 +642,7 @@ export function Wecare4lovePage() {
           <div className="lg:col-span-5">
             <div className="relative rounded-2xl overflow-hidden border border-white/15 shadow-xl bg-slate-900/40 aspect-[16/10]">
               <SafeImage
-                src="/src/assets/images/wecare_hero_hospital_1796559640704.jpg"
+                src={getSafeUrl('/src/assets/images/wecare_hero_hospital_1796559640704.jpg')}
                 alt="Wecare4love Digital Hospital & Care Network"
                 className="w-full h-full object-cover"
               />

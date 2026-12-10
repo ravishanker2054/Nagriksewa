@@ -361,7 +361,7 @@ export function EducationCoursesPage() {
           <div className="lg:col-span-5">
             <div className="rounded-xl overflow-hidden border border-white/15 bg-slate-900 shadow-lg">
               <SafeImage
-                src="/src/assets/images/academy_hero_nepal_1796492623982.jpg"
+                src={getSafeUrl('/src/assets/images/academy_hero_nepal_1796492623982.jpg')}
                 alt={t('NagrikSewa Education Academy Classroom Nepal', 'नागरिक सेवा शिक्षा एकेडेमी कक्षा नेपाल')}
                 fallbackTitle="NagrikSewa Academy"
                 className="w-full h-60 sm:h-64 object-cover"

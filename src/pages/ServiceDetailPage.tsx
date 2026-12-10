@@ -4,6 +4,8 @@ import { CheckCircle2, ExternalLink, Flag, Info, PlayCircle, Youtube } from 'luc
 import { useLanguage } from '../context/LanguageContext';
 import { useData, type ServiceCategory, type ServiceItem } from '../context/DataContext';
 import { extractYouTubeEmbedUrl, getSafeUrl, isDirectVideoUrl } from '../lib/media';
+import { apiUrl, parseJsonResponse } from '../lib/api';
+import { getStaticServiceBySlug } from '../lib/staticBootstrap';
 import { SeoHead } from '../components/SeoHead';
 
 interface ServiceRequirement {
@@ -58,23 +60,42 @@ export function ServiceDetailPage() {
 
   useEffect(() => {
     let active = true;
+    const cleanSlug = slug || '';
     setLoading(true);
-    fetch(`/api/services/${encodeURIComponent(slug || '')}`)
+    fetch(apiUrl(`/api/services/${encodeURIComponent(cleanSlug)}`))
       .then(async (res) => {
-        if (!res.ok) throw new Error('Service guide not found.');
-        return res.json();
+        if (!res.ok) return null;
+        return parseJsonResponse<{
+          service?: ServiceItem;
+          category?: ServiceCategory | null;
+          requirements?: ServiceRequirement[];
+          sources?: ServiceSource[];
+        }>(res);
       })
       .then((data) => {
         if (!active) return;
-        setService(data.service);
-        setCategory(data.category);
-        setRequirements(data.requirements || []);
-        setSources(data.sources || []);
+        const resolved = data?.service ? data : getStaticServiceBySlug(cleanSlug);
+        if (!resolved || !resolved.service) {
+          throw new Error('Service guide not found.');
+        }
+        setService(resolved.service);
+        setCategory(resolved.category ?? null);
+        setRequirements(resolved.requirements || []);
+        setSources(resolved.sources || []);
         setError(null);
       })
       .catch((err) => {
         if (!active) return;
-        setError(err instanceof Error ? err.message : 'Unable to load service.');
+        const fallback = getStaticServiceBySlug(cleanSlug);
+        if (fallback?.service) {
+          setService(fallback.service);
+          setCategory(fallback.category);
+          setRequirements(fallback.requirements);
+          setSources(fallback.sources);
+          setError(null);
+        } else {
+          setError(err instanceof Error ? err.message : 'Unable to load service.');
+        }
       })
       .finally(() => {
         if (active) setLoading(false);

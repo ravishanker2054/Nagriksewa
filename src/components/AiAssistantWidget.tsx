@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MessageSquare, Send, X, ExternalLink } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { useData } from '../context/DataContext';
+import { apiUrl, parseJsonResponse } from '../lib/api';
 
 interface SuggestedService {
   slug: string;
@@ -18,6 +20,7 @@ interface ChatMessage {
 
 export function AiAssistantWidget() {
   const { lang, t } = useLanguage();
+  const { services } = useData();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -31,6 +34,38 @@ export function AiAssistantWidget() {
     },
   ]);
 
+  const buildLocalReply = (qText: string): { reply: string; suggestedServices: SuggestedService[] } => {
+    const tokens = qText.toLowerCase().split(/\s+/).filter((w) => w.length >= 2);
+    const matched = services
+      .filter((s) => {
+        const hay = `${s.titleEn} ${s.titleNe} ${s.summaryEn} ${s.summaryNe} ${s.authorityEn}`.toLowerCase();
+        return tokens.some((tok) => hay.includes(tok));
+      })
+      .slice(0, 4)
+      .map((s) => ({
+        slug: s.slug,
+        titleEn: s.titleEn,
+        titleNe: s.titleNe,
+        officialUrl: s.officialUrl,
+      }));
+    if (matched.length > 0) {
+      return {
+        reply: t(
+          'Here are matching NagrikSewa guides for your query. Click any service below to view full steps, required documents, fees, and official links:',
+          'तपाईंको प्रश्नसँग मिल्ने नागरिक सेवा गाइडहरू तल छन्। पूरा प्रक्रिया र कागजात सूची हेर्न सेवामा क्लिक गर्नुहोस्:'
+        ),
+        suggestedServices: matched,
+      };
+    }
+    return {
+      reply: t(
+        'Please browse our Government Services, Office Directory (7 Provinces / 77 Districts), or Document Assistance Center using the menu for step-by-step guidance.',
+        'कृपया विस्तृत जानकारी र कागजात सूचीका लागि सरकारी सेवा, कार्यालय निर्देशिका वा कागजात सहायता केन्द्र हेर्नुहोस्।'
+      ),
+      suggestedServices: [],
+    };
+  };
+
   const sendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = input.trim();
@@ -41,36 +76,40 @@ export function AiAssistantWidget() {
     setLoading(true);
 
     try {
-      const res = await fetch('/api/ai/assist', {
+      const res = await fetch(apiUrl('/api/ai/assist'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: trimmed, language: lang }),
       });
-      const data = await res.json();
-      if (!res.ok) {
+      const data = await parseJsonResponse<{
+        reply?: string;
+        suggestedServices?: SuggestedService[];
+        error?: string;
+      }>(res);
+      if (!data) {
+        const local = buildLocalReply(trimmed);
+        setMessages((prev) => [
+          ...prev,
+          { role: 'assistant', text: local.reply, services: local.suggestedServices },
+        ]);
+        return;
+      }
+      if (!res.ok || !data.reply) {
         throw new Error(data.error || 'Assistant unavailable.');
       }
       setMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
-          text: data.reply,
+          text: data.reply || '',
           services: data.suggestedServices || [],
         },
       ]);
-    } catch (err: unknown) {
+    } catch {
+      const local = buildLocalReply(trimmed);
       setMessages((prev) => [
         ...prev,
-        {
-          role: 'assistant',
-          text:
-            err instanceof Error
-              ? err.message
-              : t(
-                  'Unable to reach the AI assistant right now.',
-                  'अहिले सहायक सेवामा जडान हुन सकेन।'
-                ),
-        },
+        { role: 'assistant', text: local.reply, services: local.suggestedServices },
       ]);
     } finally {
       setLoading(false);

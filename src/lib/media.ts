@@ -1,18 +1,36 @@
+import { apiUrl } from './api';
+
+const BASE_PREFIX = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+
+export function withBasePath(path: string): string {
+  if (!path || !path.startsWith('/')) return path;
+  if (BASE_PREFIX && !path.startsWith(`${BASE_PREFIX}/`) && path !== BASE_PREFIX) {
+    return `${BASE_PREFIX}${path}`;
+  }
+  return path;
+}
+
 export function getSafeUrl(url: string | undefined | null): string {
   if (!url) return '';
   const trimmed = url.trim();
   if (!trimmed) return '';
   if (/^\/api\/media\/[a-zA-Z0-9._-]+$/.test(trimmed)) {
-    return trimmed;
+    return apiUrl(trimmed);
   }
   if (/^\/api\/academy\/(files|syllabus-pdf)\/[a-zA-Z0-9._-]+$/.test(trimmed)) {
-    return trimmed;
+    return apiUrl(trimmed);
   }
   if (/^\/api\/wecare\/public-media\/[a-zA-Z0-9._-]+$/.test(trimmed)) {
-    return trimmed;
+    return apiUrl(trimmed);
   }
   if (/^\/(src\/)?assets\/[a-zA-Z0-9._/-]+$/.test(trimmed) && !trimmed.includes('..')) {
-    return trimmed;
+    return withBasePath(trimmed);
+  }
+  if (BASE_PREFIX && trimmed.startsWith(`${BASE_PREFIX}/`) && !trimmed.includes('..')) {
+    const stripped = trimmed.slice(BASE_PREFIX.length);
+    if (/^\/(src\/)?assets\/[a-zA-Z0-9._/-]+$/.test(stripped)) {
+      return trimmed;
+    }
   }
   try {
     const parsed = new URL(trimmed);

@@ -50,6 +50,8 @@ import { useData } from '../context/DataContext';
 import { useCart } from '../context/CartContext';
 import { UI_COPY } from '../i18n/translations';
 import { getSafeUrl } from '../lib/media';
+import { parseJsonResponse } from '../lib/api';
+import { getStaticPartners } from '../lib/staticBootstrap';
 import { BOOKING_DIVISIONS, getDivisionMeta, type BookingDivision } from '../lib/bookingCatalog';
 import { SafeImage } from '../components/SafeImage';
 import { RichMediaViewer } from '../components/RichMediaViewer';
@@ -150,12 +152,17 @@ export function HomePage() {
   const loadMentors = useCallback(async () => {
     try {
       const res = await authFetch('/api/partners');
-      if (res.ok) {
-        const data = await res.json();
-        setMentors(data.partners || data.mentors || []);
+      const data = res.ok
+        ? await parseJsonResponse<{ partners?: MentorCard[]; mentors?: MentorCard[] }>(res)
+        : null;
+      const list = data?.partners || data?.mentors;
+      if (Array.isArray(list) && list.length > 0) {
+        setMentors(list);
+      } else {
+        setMentors(getStaticPartners());
       }
     } catch {
-      // non-blocking widget
+      setMentors(getStaticPartners());
     }
   }, [authFetch]);
 
@@ -1938,7 +1945,7 @@ export function HomePage() {
           <div className="border border-slate-200 rounded-xl overflow-hidden flex flex-col">
             <div className="h-48 overflow-hidden border-b border-slate-200">
               <SafeImage
-                src="/src/assets/images/office_directory_nepal_1796396250525.jpg"
+                src={getSafeUrl('/src/assets/images/office_directory_nepal_1796396250525.jpg')}
                 alt={t('Nepal public service center building', 'नेपाल सार्वजनिक सेवा कार्यालय भवन')}
                 className="w-full h-full object-cover"
               />
@@ -1982,7 +1989,7 @@ export function HomePage() {
           <div className="border border-slate-200 rounded-xl overflow-hidden flex flex-col">
             <div className="h-48 overflow-hidden border-b border-slate-200">
               <SafeImage
-                src="/src/assets/images/category_citizen_docs_1796396249539.jpg"
+                src={getSafeUrl('/src/assets/images/category_citizen_docs_1796396249539.jpg')}
                 alt={t('Organized citizen documentation and banking folders', 'नागरिक कागजात तथा संस्थागत फाइलहरू')}
                 className="w-full h-full object-cover"
               />
@@ -2071,7 +2078,7 @@ export function HomePage() {
           <div className="bg-[#F5F8FC] border border-slate-200 rounded-xl overflow-hidden flex flex-col">
             <div className="h-48 overflow-hidden border-b border-slate-200">
               <SafeImage
-                src="/src/assets/images/document_assistance_center_1796396251172.jpg"
+                src={getSafeUrl('/src/assets/images/document_assistance_center_1796396251172.jpg')}
                 alt={t('Document preparation and digital scanning desk', 'कागजात तयारी तथा स्क्यानिङ सहायता केन्द्र')}
                 className="w-full h-full object-cover"
               />
