@@ -371,6 +371,8 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
 
   // Service & step-by-step media builder state
   const [editingServiceId, setEditingServiceId] = useState<number | null>(null);
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
+  const [savingService, setSavingService] = useState(false);
   const [serviceSearch, setServiceSearch] = useState('');
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const [svcForm, setSvcForm] = useState(EMPTY_SVC_FORM);
@@ -471,6 +473,7 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
 
   const [adminOfferings, setAdminOfferings] = useState<BookingOfferingItem[]>([]);
   const [editingOfferingId, setEditingOfferingId] = useState<number | null>(null);
+  const [savingOffering, setSavingOffering] = useState(false);
   const [offeringForm, setOfferingForm] = useState(EMPTY_OFFERING_FORM);
   const [uploadingOfferingMedia, setUploadingOfferingMedia] = useState<'image' | 'video' | null>(null);
   const [uploadingServiceImg, setUploadingServiceImg] = useState(false);
@@ -614,15 +617,15 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
     return map;
   }, [categories, lang]);
 
-  const flashSuccess = (msg: string) => {
+  const flashSuccess = useCallback((msg: string) => {
     setErrorMsg(null);
     setStatusMsg(msg);
-  };
+  }, []);
 
-  const flashError = (msg: string) => {
+  const flashError = useCallback((msg: string) => {
     setStatusMsg(null);
     setErrorMsg(msg);
-  };
+  }, []);
 
   const saveSiteSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -841,8 +844,14 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
         method: 'POST',
         body: formData,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Upload failed.');
+      const rawText = await res.text();
+      let data: { error?: string; url?: string } = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = {};
+      }
+      if (!res.ok || !data.url) throw new Error(data.error || 'Upload failed.');
       updateStepField(idx, kind, data.url);
       flashSuccess(`Uploaded ${file.name} for Step ${idx + 1}.`);
     } catch (err: unknown) {
@@ -904,12 +913,23 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
 
   const cancelEditService = () => {
     setEditingServiceId(null);
+    setSlugManuallyEdited(false);
     setSvcForm(EMPTY_SVC_FORM);
     setStepsList([]);
   };
 
   const saveService = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingService) return;
+    if (!svcForm.categoryId) {
+      flashError('Please select a service category.');
+      return;
+    }
+    if (!svcForm.titleEn.trim() || !svcForm.titleNe.trim()) {
+      flashError('Please enter both English and Nepali service titles.');
+      return;
+    }
+
     const isEditing = editingServiceId !== null;
     const url = isEditing ? `/api/admin/services/${editingServiceId}` : '/api/admin/services';
     const method = isEditing ? 'PATCH' : 'POST';
@@ -919,27 +939,41 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
       step: idx + 1,
     }));
 
-    const res = await authFetch(url, {
-      method,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        ...svcForm,
-        assistanceFeeNpr: Number(svcForm.assistanceFeeNpr || 0),
-        stepsJson: JSON.stringify(cleanSteps),
-      }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      flashSuccess(
-        isEditing
-          ? `Updated "${data.service.titleEn}" (Fee: NPR ${data.service.assistanceFeeNpr}, ${cleanSteps.length} steps).`
-          : `Created service "${data.service.titleEn}".`
-      );
-      cancelEditService();
-      await refreshData();
-      loadAdmin();
-    } else {
-      flashError(data.error || 'Unable to save service.');
+    setSavingService(true);
+    try {
+      const res = await authFetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...svcForm,
+          slug: svcForm.slug.trim(),
+          assistanceFeeNpr: Number(svcForm.assistanceFeeNpr || 0),
+          stepsJson: JSON.stringify(cleanSteps),
+        }),
+      });
+      const rawText = await res.text();
+      let data: { error?: string; service?: ServiceItem } = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = {};
+      }
+      if (res.ok && data.service) {
+        flashSuccess(
+          isEditing
+            ? `Updated "${data.service.titleEn}" (Fee: NPR ${data.service.assistanceFeeNpr}, ${cleanSteps.length} steps).`
+            : `Created service "${data.service.titleEn}".`
+        );
+        cancelEditService();
+        await refreshData();
+        loadAdmin();
+      } else {
+        flashError(data.error || `Unable to save service (HTTP ${res.status}).`);
+      }
+    } catch (err: unknown) {
+      flashError(err instanceof Error ? err.message : 'Network error while saving service.');
+    } finally {
+      setSavingService(false);
     }
   };
 
@@ -949,10 +983,16 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
     try {
       const formData = new FormData();
       formData.append('file', file);
-      const res = await authFetch('/api/community/media', { method: 'POST', body: formData });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Upload failed.');
-      setSvcForm((prev) => ({ ...prev, imageUrl: data.url }));
+      const res = await authFetch('/api/admin/media', { method: 'POST', body: formData });
+      const rawText = await res.text();
+      let data: { error?: string; url?: string } = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = {};
+      }
+      if (!res.ok || !data.url) throw new Error(data.error || 'Upload failed.');
+      setSvcForm((prev) => ({ ...prev, imageUrl: data.url || '' }));
       flashSuccess(`Uploaded photo "${file.name}" for service.`);
     } catch (err: unknown) {
       flashError(err instanceof Error ? err.message : 'Service photo upload failed.');
@@ -1330,32 +1370,46 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
 
   const saveOffering = async (e: React.FormEvent) => {
     e.preventDefault();
-    const isEditing = editingOfferingId !== null;
-    const res = await authFetch(
-      isEditing ? `/api/admin/booking-offerings/${editingOfferingId}` : '/api/admin/booking-offerings',
-      {
-        method: isEditing ? 'PATCH' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...offeringForm,
-          baseFeeNpr: Number(offeringForm.baseFeeNpr || 0),
-          sortOrder: Number(offeringForm.sortOrder || 10),
-        }),
-      }
-    );
-    const data = await res.json();
-    if (res.ok) {
-      flashSuccess(
-        isEditing
-          ? `Booking service "${data.offering.titleEn}" updated.`
-          : `Booking service "${data.offering.titleEn}" created.`
+    if (savingOffering) return;
+    setSavingOffering(true);
+    try {
+      const isEditing = editingOfferingId !== null;
+      const res = await authFetch(
+        isEditing ? `/api/admin/booking-offerings/${editingOfferingId}` : '/api/admin/booking-offerings',
+        {
+          method: isEditing ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...offeringForm,
+            baseFeeNpr: Number(offeringForm.baseFeeNpr || 0),
+            sortOrder: Number(offeringForm.sortOrder || 10),
+          }),
+        }
       );
-      setEditingOfferingId(null);
-      setOfferingForm(EMPTY_OFFERING_FORM);
-      await refreshData();
-      loadAdmin();
-    } else {
-      flashError(data.error || 'Unable to save booking service offering.');
+      const rawText = await res.text();
+      let data: { error?: string; offering?: BookingOfferingItem } = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = {};
+      }
+      if (res.ok && data.offering) {
+        flashSuccess(
+          isEditing
+            ? `Booking service "${data.offering.titleEn}" updated.`
+            : `Booking service "${data.offering.titleEn}" created.`
+        );
+        setEditingOfferingId(null);
+        setOfferingForm(EMPTY_OFFERING_FORM);
+        await refreshData();
+        loadAdmin();
+      } else {
+        flashError(data.error || 'Unable to save booking service offering.');
+      }
+    } catch (err: unknown) {
+      flashError(err instanceof Error ? err.message : 'Network error while saving offering.');
+    } finally {
+      setSavingOffering(false);
     }
   };
 
@@ -2409,7 +2463,10 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
                   disabled={editingServiceId !== null}
                   placeholder="e.g. voter-registration"
                   value={svcForm.slug}
-                  onChange={(e) => setSvcForm({ ...svcForm, slug: e.target.value })}
+                  onChange={(e) => {
+                    setSlugManuallyEdited(true);
+                    setSvcForm({ ...svcForm, slug: e.target.value });
+                  }}
                   className="w-full bg-[#F5F8FC] border border-slate-200 rounded-lg px-3 py-2 text-sm disabled:opacity-60"
                 />
               </div>
@@ -2449,7 +2506,19 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
                   required
                   placeholder="English Title"
                   value={svcForm.titleEn}
-                  onChange={(e) => setSvcForm({ ...svcForm, titleEn: e.target.value })}
+                  onChange={(e) => {
+                    const nextTitle = e.target.value;
+                    if (editingServiceId === null && !slugManuallyEdited) {
+                      const autoSlug = nextTitle
+                        .toLowerCase()
+                        .replace(/[^a-z0-9]+/g, '-')
+                        .replace(/^-+|-+$/g, '')
+                        .slice(0, 90);
+                      setSvcForm({ ...svcForm, titleEn: nextTitle, slug: autoSlug });
+                    } else {
+                      setSvcForm({ ...svcForm, titleEn: nextTitle });
+                    }
+                  }}
                   className="w-full bg-[#F5F8FC] border border-slate-200 rounded-lg px-3 py-2 text-sm"
                 />
               </div>
@@ -2754,11 +2823,14 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
 
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#159447] hover:bg-[#117A3B] text-white text-sm font-semibold rounded-lg"
+                disabled={savingService}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#159447] hover:bg-[#117A3B] text-white text-sm font-semibold rounded-lg disabled:opacity-50"
               >
                 <Save className="w-4 h-4" aria-hidden="true" />
                 <span>
-                  {editingServiceId !== null
+                  {savingService
+                    ? t('Saving...', 'सुरक्षित हुँदैछ...')
+                    : editingServiceId !== null
                     ? t('Save Service & Steps', 'सेवा र चरणहरू सुरक्षित गर्नुहोस्')
                     : t('Add Service', 'सेवा थप्नुहोस्')}
                 </span>
@@ -3727,9 +3799,14 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
 
             <button
               type="submit"
-              className="px-5 py-2.5 bg-[#159447] hover:bg-[#117A3B] text-white text-xs font-bold rounded-lg"
+              disabled={savingOffering}
+              className="px-5 py-2.5 bg-[#159447] hover:bg-[#117A3B] text-white text-xs font-bold rounded-lg disabled:opacity-50"
             >
-              {editingOfferingId !== null ? 'Save Offering Changes' : 'Add Service Offering Card'}
+              {savingOffering
+                ? 'Saving...'
+                : editingOfferingId !== null
+                ? 'Save Offering Changes'
+                : 'Add Service Offering Card'}
             </button>
           </form>
 

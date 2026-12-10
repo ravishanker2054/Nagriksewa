@@ -148,11 +148,13 @@ const ALLOWED_MIMES = new Set([
   'text/plain',
 ]);
 
-const MEDIA_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.mp4', '.webm']);
+const MEDIA_EXTS = new Set(['.jpg', '.jpeg', '.jfif', '.png', '.webp', '.gif', '.mp4', '.webm']);
 const MEDIA_MIMES = new Set([
   'image/jpeg',
+  'image/pjpeg',
   'image/png',
   'image/webp',
+  'image/gif',
   'video/mp4',
   'video/webm',
 ]);
@@ -299,6 +301,9 @@ function sanitizeSafeUrl(url: string | undefined | null): string {
   if (!url) return '';
   const trimmed = url.trim();
   if (!trimmed) return '';
+  if (/^(javascript|data|vbscript):/i.test(trimmed)) {
+    return '';
+  }
   if (/^\/api\/media\/[a-zA-Z0-9._-]+$/.test(trimmed)) {
     return trimmed;
   }
@@ -308,11 +313,18 @@ function sanitizeSafeUrl(url: string | undefined | null): string {
   if (/^\/api\/wecare\/public-media\/[a-zA-Z0-9._-]+$/.test(trimmed)) {
     return trimmed;
   }
-  if (/^\/(src\/)?assets\/[a-zA-Z0-9._/-]+$/.test(trimmed) && !trimmed.includes('..')) {
+  if (/^\/(src\/)?assets\/[a-zA-Z0-9._/% -]+$/.test(trimmed) && !trimmed.includes('..')) {
     return trimmed;
   }
+  if (/^\/uploads\/[a-zA-Z0-9._/% -]+$/.test(trimmed) && !trimmed.includes('..')) {
+    return trimmed;
+  }
+  const candidate =
+    !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) && /^([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(\/|$)/.test(trimmed)
+      ? `https://${trimmed}`
+      : trimmed;
   try {
-    const parsed = new URL(trimmed);
+    const parsed = new URL(candidate);
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
       return parsed.toString();
     }
@@ -4664,6 +4676,7 @@ async function startServer() {
     requirePermission('manageServices'),
     async (req: AuthRequest, res) => {
       try {
+        await ensureSeeded();
         const {
           slug,
           categoryId,
@@ -4690,38 +4703,84 @@ async function startServer() {
           processingTimeNe,
           verificationStatus,
           isPopular,
-        } = req.body;
+        } = req.body || {};
 
-        if (!slug || !categoryId || !titleEn || !titleNe) {
-          return res.status(400).json({ error: 'Slug, category, and bilingual titles are required.' });
+        const cleanTitleEn = String(titleEn || '').trim();
+        const cleanTitleNe = String(titleNe || cleanTitleEn).trim();
+        const catId = Number(categoryId);
+
+        if (!cleanTitleEn || !cleanTitleNe || !Number.isInteger(catId) || catId <= 0) {
+          return res.status(400).json({ error: 'Category and bilingual titles are required.' });
         }
+
+        const [catExists] = await db
+          .select({ id: serviceCategories.id })
+          .from(serviceCategories)
+          .where(eq(serviceCategories.id, catId))
+          .limit(1);
+        if (!catExists) {
+          return res.status(400).json({ error: 'Selected service category does not exist.' });
+        }
+
+        let cleanSlug = String(slug || '')
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9-]+/g, '-')
+          .replace(/-+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 120);
+        if (!cleanSlug) {
+          cleanSlug = cleanTitleEn
+            .toLowerCase()
+            .replace(/[^a-z0-9-]+/g, '-')
+            .replace(/-+/g, '-')
+            .replace(/^-+|-+$/g, '')
+            .slice(0, 100);
+        }
+        if (!cleanSlug) {
+          cleanSlug = `service-${Date.now().toString(36)}`;
+        }
+
+        const [existingSlug] = await db
+          .select({ id: services.id })
+          .from(services)
+          .where(eq(services.slug, cleanSlug))
+          .limit(1);
+        if (existingSlug) {
+          return res.status(409).json({
+            error: `A service with URL slug "${cleanSlug}" already exists. Please use a different URL slug.`,
+          });
+        }
+
+        const rawFee = Number(assistanceFeeNpr);
+        const safeFee = Number.isFinite(rawFee) ? Math.max(0, Math.round(rawFee)) : 0;
 
         const [created] = await db
           .insert(services)
           .values({
-            slug: String(slug).toLowerCase().replace(/[^a-z0-9-]/g, '-'),
-            categoryId: Number(categoryId),
-            titleEn: String(titleEn),
-            titleNe: String(titleNe),
-            summaryEn: String(summaryEn || titleEn),
-            summaryNe: String(summaryNe || titleNe),
-            descriptionEn: String(descriptionEn || summaryEn || titleEn),
-            descriptionNe: String(descriptionNe || summaryNe || titleNe),
-            authorityEn: String(authorityEn || 'Pending verification'),
-            authorityNe: String(authorityNe || 'प्रमाणीकरण बाँकी'),
-            eligibilityEn: String(eligibilityEn || 'Pending verification'),
-            eligibilityNe: String(eligibilityNe || 'प्रमाणीकरण बाँकी'),
+            slug: cleanSlug,
+            categoryId: catId,
+            titleEn: cleanTitleEn,
+            titleNe: cleanTitleNe,
+            summaryEn: String(summaryEn || cleanTitleEn).trim() || cleanTitleEn,
+            summaryNe: String(summaryNe || cleanTitleNe).trim() || cleanTitleNe,
+            descriptionEn: String(descriptionEn || summaryEn || cleanTitleEn).trim() || cleanTitleEn,
+            descriptionNe: String(descriptionNe || summaryNe || cleanTitleNe).trim() || cleanTitleNe,
+            authorityEn: String(authorityEn || 'Pending verification').trim() || 'Pending verification',
+            authorityNe: String(authorityNe || 'प्रमाणीकरण बाँकी').trim() || 'प्रमाणीकरण बाँकी',
+            eligibilityEn: String(eligibilityEn || 'Pending verification').trim() || 'Pending verification',
+            eligibilityNe: String(eligibilityNe || 'प्रमाणीकरण बाँकी').trim() || 'प्रमाणीकरण बाँकी',
             stepsJson: stepsJson ? sanitizeStepsJson(stepsJson) : '[]',
             faqJson: typeof faqJson === 'string' ? faqJson : JSON.stringify(Array.isArray(faqJson) ? faqJson : []),
             officialUrl: sanitizeSafeUrl(officialUrl),
             imageUrl: sanitizeSafeUrl(imageUrl),
             youtubeUrl: sanitizeSafeUrl(youtubeUrl),
-            contactInfo: String(contactInfo || ''),
-            govFeeEn: String(govFeeEn || 'Pending verification'),
-            govFeeNe: String(govFeeNe || 'प्रमाणीकरण बाँकी'),
-            assistanceFeeNpr: Math.max(0, Math.round(Number(assistanceFeeNpr || 0))),
-            processingTimeEn: String(processingTimeEn || 'Pending verification'),
-            processingTimeNe: String(processingTimeNe || 'प्रमाणीकरण बाँकी'),
+            contactInfo: String(contactInfo || '').trim(),
+            govFeeEn: String(govFeeEn || 'Pending verification').trim() || 'Pending verification',
+            govFeeNe: String(govFeeNe || 'प्रमाणीकरण बाँकी').trim() || 'प्रमाणीकरण बाँकी',
+            assistanceFeeNpr: safeFee,
+            processingTimeEn: String(processingTimeEn || 'Pending verification').trim() || 'Pending verification',
+            processingTimeNe: String(processingTimeNe || 'प्रमाणीकरण बाँकी').trim() || 'प्रमाणीकरण बाँकी',
             verificationStatus: verificationStatus === 'verified' ? 'verified' : 'pending_verification',
             isPopular: Boolean(isPopular),
             lastVerifiedDate: new Date().toISOString().slice(0, 10),
@@ -4747,8 +4806,17 @@ async function startServer() {
         );
 
         res.status(201).json({ service: created });
-      } catch (error) {
+      } catch (error: unknown) {
         console.error('Create service failed:', error);
+        const pgErr = error as { code?: string; message?: string };
+        if (pgErr?.code === '23505') {
+          return res.status(409).json({
+            error: 'A service with this URL slug already exists. Please use a unique URL slug.',
+          });
+        }
+        if (pgErr?.code === '23503') {
+          return res.status(400).json({ error: 'Selected service category does not exist.' });
+        }
         res.status(500).json({ error: 'Unable to create service.' });
       }
     }
@@ -6344,19 +6412,35 @@ async function startServer() {
     requirePermission('manageServices'),
     async (req: AuthRequest, res) => {
       try {
+        await ensureSeeded();
         const b = req.body || {};
         const validDivisions = new Set(['flight', 'transport_ev', 'marketing', 'education', 'gov_billing']);
         const division = validDivisions.has(String(b.division)) ? String(b.division) : '';
         const titleEn = String(b.titleEn || '').trim().slice(0, 180);
         const titleNe = String(b.titleNe || titleEn).trim().slice(0, 180);
-        const slug = String(b.slug || titleEn)
+        let slug = String(b.slug || titleEn)
           .toLowerCase()
           .replace(/[^a-z0-9-]+/g, '-')
-          .replace(/^-|-$/g, '')
+          .replace(/-+/g, '-')
+          .replace(/^-+|-+$/g, '')
           .slice(0, 100);
+        if (!slug && titleEn) {
+          slug = `offering-${Date.now().toString(36)}`;
+        }
 
         if (!division || !titleEn || !slug) {
           return res.status(400).json({ error: 'Division, title, and slug are required.' });
+        }
+
+        const [existingSlug] = await db
+          .select({ id: bookingOfferings.id })
+          .from(bookingOfferings)
+          .where(eq(bookingOfferings.slug, slug))
+          .limit(1);
+        if (existingSlug) {
+          return res.status(409).json({
+            error: `A booking service with URL slug "${slug}" already exists. Please use a different slug.`,
+          });
         }
 
         const highlights = Array.isArray(b.highlights)
@@ -6372,6 +6456,11 @@ async function startServer() {
             })()
           : [];
 
+        const rawFee = Number(b.baseFeeNpr);
+        const safeFee = Number.isFinite(rawFee) ? Math.max(0, Math.round(rawFee)) : 0;
+        const rawSort = Number(b.sortOrder);
+        const safeSort = Number.isFinite(rawSort) ? Math.trunc(rawSort) : 10;
+
         const [created] = await db
           .insert(bookingOfferings)
           .values({
@@ -6385,12 +6474,12 @@ async function startServer() {
             descriptionNe: String(b.descriptionNe || b.descriptionEn || titleNe).slice(0, 2000),
             priceLabelEn: String(b.priceLabelEn || '').slice(0, 80),
             priceLabelNe: String(b.priceLabelNe || b.priceLabelEn || '').slice(0, 80),
-            baseFeeNpr: Math.max(0, Math.round(Number(b.baseFeeNpr || 0))),
+            baseFeeNpr: safeFee,
             imageUrl: sanitizeSafeUrl(b.imageUrl),
             videoUrl: sanitizeSafeUrl(b.videoUrl),
             esewaCode: String(b.esewaCode || '').slice(0, 60),
             highlightsJson: JSON.stringify(highlights.slice(0, 8)),
-            sortOrder: Number(b.sortOrder || 10),
+            sortOrder: safeSort,
             isFeaturedOnHome: b.isFeaturedOnHome === undefined ? true : Boolean(b.isFeaturedOnHome),
             isActive: b.isActive === undefined ? true : Boolean(b.isActive),
           })
@@ -6398,9 +6487,13 @@ async function startServer() {
 
         await logAudit(req.profile!.uid, req.profile!.email, 'create_booking_offering', 'booking_offering', created.slug, created.titleEn);
         res.status(201).json({ offering: created });
-      } catch (error) {
+      } catch (error: unknown) {
         console.error('Create booking offering failed:', error);
-        res.status(500).json({ error: 'Unable to create booking offering (slug may already exist).' });
+        const pgErr = error as { code?: string };
+        if (pgErr?.code === '23505') {
+          return res.status(409).json({ error: 'A booking service with this URL slug already exists.' });
+        }
+        res.status(500).json({ error: 'Unable to create booking offering.' });
       }
     }
   );
@@ -9744,6 +9837,16 @@ Rules you MUST follow strictly:
         if (entry.tableName === 'profiles' && values.role === 'super_admin' && req.profile!.role !== 'super_admin') {
           return res.status(403).json({ error: 'Only Super Admin can create a Super Admin profile.' });
         }
+        if (entry.tableName === 'services' && typeof values.slug === 'string') {
+          const cleanSlug = values.slug
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9-]+/g, '-')
+            .replace(/-+/g, '-')
+            .replace(/^-+|-+$/g, '')
+            .slice(0, 120);
+          values.slug = cleanSlug || `service-${Date.now().toString(36)}`;
+        }
 
         const [inserted] = await db.insert(entry.table).values(values as never).returning();
         const safeRow = serializeDbRow(inserted as Record<string, unknown>, entry);
@@ -9760,6 +9863,22 @@ Rules you MUST follow strictly:
         res.status(201).json({ row: safeRow });
       } catch (error: unknown) {
         console.error('Admin database row insert failed:', error);
+        const pgErr = error as { code?: string; message?: string; detail?: string };
+        if (pgErr?.code === '23505') {
+          return res.status(409).json({
+            error: 'A record with that unique slug, code, or email already exists. Please use a unique value.',
+          });
+        }
+        if (pgErr?.code === '23503') {
+          return res.status(400).json({
+            error: 'Invalid reference ID (e.g. category_id or user/parent ID does not exist). Check the parent table ID first.',
+          });
+        }
+        if (pgErr?.code === '23502') {
+          return res.status(400).json({
+            error: 'A required column is missing or empty. Please fill in all required fields.',
+          });
+        }
         const msg = error instanceof Error ? error.message : 'Unable to insert row.';
         res.status(400).json({ error: msg });
       }

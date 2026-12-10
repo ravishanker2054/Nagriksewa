@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownUp,
   ChevronLeft,
@@ -125,14 +125,23 @@ export function AdminDatabaseManager({
   } | null>(null);
   const [draftValues, setDraftValues] = useState<Record<string, unknown>>({});
   const [savingRow, setSavingRow] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
+
+  const onSuccessRef = useRef(onSuccess);
+  const onErrorRef = useRef(onError);
+  useEffect(() => {
+    onSuccessRef.current = onSuccess;
+    onErrorRef.current = onError;
+  }, [onSuccess, onError]);
 
   const loadOverview = useCallback(async () => {
     setLoadingOverview(true);
     try {
       const res = await authFetch('/api/admin/database/overview');
-      const data = await res.json();
+      const rawText = await res.text();
+      const data = rawText ? JSON.parse(rawText) : {};
       if (!res.ok) {
-        onError(data.error || 'Unable to load database overview.');
+        onErrorRef.current(data.error || 'Unable to load database overview.');
         return;
       }
       setOverview(data);
@@ -140,11 +149,11 @@ export function AdminDatabaseManager({
         setSelectedTableName(data.tables[0].tableName);
       }
     } catch {
-      onError('Network error while loading database overview.');
+      onErrorRef.current('Network error while loading database overview.');
     } finally {
       setLoadingOverview(false);
     }
-  }, [authFetch, onError, selectedTableName]);
+  }, [authFetch, selectedTableName]);
 
   const loadTableRows = useCallback(async () => {
     if (!selectedTableName) return;
@@ -162,20 +171,21 @@ export function AdminDatabaseManager({
       const res = await authFetch(
         `/api/admin/database/tables/${encodeURIComponent(selectedTableName)}?${params.toString()}`
       );
-      const data = await res.json();
+      const rawText = await res.text();
+      const data = rawText ? JSON.parse(rawText) : {};
       if (!res.ok) {
-        onError(data.error || 'Unable to load table records.');
+        onErrorRef.current(data.error || 'Unable to load table records.');
         return;
       }
       setRows(data.rows || []);
       setColumns(data.table?.columns || []);
       setTotalRows(Number(data.total || 0));
     } catch {
-      onError('Network error while fetching table records.');
+      onErrorRef.current('Network error while fetching table records.');
     } finally {
       setLoadingRows(false);
     }
-  }, [authFetch, selectedTableName, page, limit, sortBy, sortDir, appliedSearch, onError]);
+  }, [authFetch, selectedTableName, page, limit, sortBy, sortDir, appliedSearch]);
 
   useEffect(() => {
     loadOverview();
@@ -281,22 +291,27 @@ export function AdminDatabaseManager({
   };
 
   const openViewModal = (row: Record<string, unknown>) => {
+    setModalError(null);
     setModalState({ mode: 'view', row });
     setDraftValues({ ...row });
   };
 
   const openEditModal = (row: Record<string, unknown>) => {
+    setModalError(null);
     setModalState({ mode: 'edit', row });
     setDraftValues({ ...row });
   };
 
   const openCreateModal = () => {
+    setModalError(null);
     const initial: Record<string, unknown> = {};
     for (const col of columns) {
       if (col.readOnly || col.isPrimary) continue;
       if (col.dataType === 'boolean') initial[col.key] = true;
-      else if (col.dataType === 'number') initial[col.key] = col.notNull && !col.hasDefault ? 0 : '';
-      else initial[col.key] = '';
+      else if (col.dataType === 'number') {
+        initial[col.key] =
+          col.notNull && !col.hasDefault ? (col.key.endsWith('Id') ? 1 : 0) : '';
+      } else initial[col.key] = '';
     }
     setModalState({ mode: 'create', row: initial });
     setDraftValues(initial);
@@ -306,6 +321,7 @@ export function AdminDatabaseManager({
     e.preventDefault();
     if (!modalState || modalState.mode === 'view') return;
     setSavingRow(true);
+    setModalError(null);
     try {
       const payload: Record<string, unknown> = {};
       for (const col of columns) {
@@ -334,14 +350,23 @@ export function AdminDatabaseManager({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: { error?: string } = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = {};
+      }
       if (!res.ok) {
-        onError(data.error || 'Unable to save database record.');
+        const errMsg = data.error || 'Unable to save database record.';
+        setModalError(errMsg);
+        onErrorRef.current(errMsg);
         return;
       }
 
       setModalState(null);
-      onSuccess(
+      setModalError(null);
+      onSuccessRef.current(
         isEdit
           ? `Updated record #${rowId} in "${selectedTableName}".`
           : `Added new record to "${selectedTableName}".`
@@ -349,7 +374,9 @@ export function AdminDatabaseManager({
       await Promise.all([loadTableRows(), loadOverview()]);
       onDatabaseMutated?.();
     } catch {
-      onError('Network error while saving database record.');
+      const msg = 'Network error while saving database record.';
+      setModalError(msg);
+      onErrorRef.current(msg);
     } finally {
       setSavingRow(false);
     }
@@ -925,6 +952,11 @@ export function AdminDatabaseManager({
             </div>
 
             <form onSubmit={handleSaveModal} className="flex-1 overflow-y-auto p-6 space-y-4">
+              {modalError && (
+                <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs font-medium text-rose-700">
+                  {modalError}
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {columns.map((col) => {
                   const isView = modalState.mode === 'view';
