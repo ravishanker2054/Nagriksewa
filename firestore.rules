@@ -1,0 +1,218 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedSuperAdmin() {
+      return isEmailVerified() && request.auth.token.email == 'ravishanker2054@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedSuperAdmin() || (
+        isEmailVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidUserRecord(data) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'fullName',
+          'phone',
+          'gender',
+          'address',
+          'dateOfBirth',
+          'occupationType',
+          'preferredLanguage',
+          'role',
+          'authProvider',
+          'photoUrl',
+          'isActive',
+          'lifetimeRetained',
+          'loginCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'fullName',
+          'phone',
+          'gender',
+          'address',
+          'dateOfBirth',
+          'dobBs',
+          'provinceId',
+          'accountDetailsCompleted',
+          'occupationType',
+          'preferredLanguage',
+          'role',
+          'authProvider',
+          'photoUrl',
+          'isActive',
+          'lifetimeRetained',
+          'loginCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.phone is string && data.phone.size() <= 40
+        && data.gender is string && data.gender.size() <= 30
+        && data.address is string && data.address.size() <= 240
+        && data.dateOfBirth is string && data.dateOfBirth.size() <= 30
+        && (!('dobBs' in data) || (data.dobBs is string && data.dobBs.size() <= 30))
+        && (!('provinceId' in data) || (data.provinceId is int && data.provinceId >= 0 && data.provinceId <= 99))
+        && (!('accountDetailsCompleted' in data) || (data.accountDetailsCompleted is bool))
+        && data.occupationType is string && data.occupationType.size() <= 60
+        && data.preferredLanguage is string && data.preferredLanguage in ['en', 'ne'] && data.preferredLanguage.size() <= 10
+        && data.role is string && data.role in ['super_admin', 'admin', 'content_editor', 'service_operator', 'customer'] && data.role.size() <= 32
+        && data.authProvider is string && data.authProvider.size() >= 1 && data.authProvider.size() <= 40
+        && data.photoUrl is string && data.photoUrl.size() <= 500
+        && data.isActive is bool
+        && data.lifetimeRetained == true
+        && data.loginCount is int && data.loginCount >= 1
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMarker(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.role is string && data.role in ['super_admin', 'admin'] && data.role.size() <= 32
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin() && (resource.data.uid == request.auth.uid || isBootstrappedSuperAdmin());
+      allow create: if isValidId(uid)
+        && isBootstrappedSuperAdmin()
+        && isValidAdminMarker(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid)
+        && isBootstrappedSuperAdmin()
+        && isValidAdminMarker(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role', 'updatedAt']);
+      allow delete: if isValidId(uid) && isBootstrappedSuperAdmin() && uid != request.auth.uid;
+    }
+
+    match /user_records/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (isOwner(uid) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(uid)
+        && isEmailVerified()
+        && isValidUserRecord(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(uid)
+            && incoming().email == request.auth.token.email
+            && incoming().isActive == true
+            && (
+              incoming().role == 'customer'
+              || (isBootstrappedSuperAdmin() && incoming().role == 'super_admin')
+            )
+          )
+        );
+      allow update: if isValidId(uid)
+        && isEmailVerified()
+        && isValidUserRecord(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'email',
+              'fullName',
+              'phone',
+              'gender',
+              'address',
+              'dateOfBirth',
+              'dobBs',
+              'provinceId',
+              'accountDetailsCompleted',
+              'occupationType',
+              'preferredLanguage',
+              'role',
+              'authProvider',
+              'photoUrl',
+              'isActive',
+              'loginCount',
+              'updatedAt'
+            ])
+          )
+          || (
+            isOwner(uid)
+            && incoming().email == request.auth.token.email
+            && incoming().role == existing().role
+            && incoming().isActive == existing().isActive
+            && incoming().lifetimeRetained == existing().lifetimeRetained
+            && incoming().loginCount >= existing().loginCount
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'email',
+              'fullName',
+              'phone',
+              'gender',
+              'address',
+              'dateOfBirth',
+              'dobBs',
+              'provinceId',
+              'accountDetailsCompleted',
+              'occupationType',
+              'preferredLanguage',
+              'authProvider',
+              'photoUrl',
+              'loginCount',
+              'updatedAt'
+            ])
+          )
+        );
+      // Lifetime retention: user records can NEVER be deleted from Firestore
+      allow delete: if false;
+    }
+  }
+}

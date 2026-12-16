@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#10243A" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="NagrikSewa" />
+    <link rel="icon" type="image/jpeg" href="%BASE_URL%assets/aistudio/file_000000005c588211b0239491058506d1_d0d688ee.jpg" />
+    <link rel="apple-touch-icon" href="%BASE_URL%assets/aistudio/file_000000005c588211b0239491058506d1_d0d688ee.jpg" />
+    <title>NagrikSewa – नागरिक सेवा | One Nepal. Every Service. One Trusted Platform.</title>
+    <meta
+      name="description"
+      content="Discover government and non-government services across Nepal, explore the 7-province office directory, prepare documents, book flights, pay bills, and connect with local businesses on NagrikSewa.com."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="NagrikSewa – नागरिक सेवा" />
+    <meta property="og:title" content="NagrikSewa – नागरिक सेवा | Your Trusted Digital Service Partner" />
+    <meta
+      property="og:description"
+      content="One Nepal. Every Service. One Trusted Platform. Independent Nepal citizen assistance for government and private online services."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="NagrikSewa – नागरिक सेवा | Nepal Digital Citizen Service Partner" />
+    <meta
+      name="twitter:description"
+      content="All essential Nepal services, office directories, and document guidance on one trusted platform."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "NagrikSewa – नागरिक सेवा",
+        "applicationCategory": "PublicServiceDirectory",
+        "operatingSystem": "All",
+        "description": "Independent digital citizen service discovery, office directory, document preparation, and public reporting platform for Nepal.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "NPR"
+        }
+      }
+    </script>
+  </head>
+  <body class="bg-[#F8F6F0] text-[#10243A] antialiased">
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var spaPath = params.get('__spa_p');
+        if (spaPath) {
+          params.delete('__spa_p');
+          var base = window.location.pathname.replace(/\/+$/, '');
+          var restQuery = params.toString();
+          var nextUrl =
+            base +
+            spaPath +
+            (restQuery ? (spaPath.indexOf('?') >= 0 ? '&' : '?') + restQuery : '') +
+            window.location.hash;
+          window.history.replaceState(null, '', nextUrl);
+        }
+      })();
+    </script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,175 @@
+{
+  "entities": {
+    "UserRecord": {
+      "title": "Lifetime Citizen & Staff User Record",
+      "description": "Permanent lifetime account and login record synced on sign-in. User deletion is prohibited.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Verified account email address."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display or full citizen name."
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Mobile or contact number."
+        },
+        "gender": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Citizen gender."
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Residential address."
+        },
+        "dateOfBirth": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Date of birth."
+        },
+        "dobBs": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Date of birth in Bikram Sambat (B.S.)."
+        },
+        "provinceId": {
+          "type": "integer",
+          "description": "Nepal Province ID (1-7) or 0 if unset."
+        },
+        "accountDetailsCompleted": {
+          "type": "boolean",
+          "description": "Whether the user completed the Update Your Account Details onboarding form."
+        },
+        "occupationType": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Occupation classification."
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en", "ne"],
+          "maxLength": 10,
+          "description": "Preferred UI language."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["super_admin", "admin", "content_editor", "service_operator", "customer"],
+          "maxLength": 32,
+          "description": "Access role synchronized from backend."
+        },
+        "authProvider": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Sign-in provider identifier."
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Profile avatar URL."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Account active flag."
+        },
+        "lifetimeRetained": {
+          "type": "boolean",
+          "description": "Enforces lifetime non-deletable retention."
+        },
+        "loginCount": {
+          "type": "integer",
+          "description": "Total recorded sign-in count."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of first recorded login."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest login or update."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "fullName",
+        "phone",
+        "gender",
+        "address",
+        "dateOfBirth",
+        "occupationType",
+        "preferredLanguage",
+        "role",
+        "authProvider",
+        "photoUrl",
+        "isActive",
+        "lifetimeRetained",
+        "loginCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMarker": {
+      "title": "Trusted Admin Role Marker",
+      "description": "Firestore RBAC marker document granting admin read/sync access to user_records.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["super_admin", "admin"],
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/user_records/{uid}": {
+      "schema": { "$ref": "#/entities/UserRecord" },
+      "description": "Permanent lifetime citizen and staff user records keyed by Firebase UID."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Trusted admin marker documents used for Firestore RBAC checks."
+    }
+  }
+}

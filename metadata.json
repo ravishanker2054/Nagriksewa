@@ -1,0 +1,8 @@
+{
+  "name": "NagrikSewa – नागरिक सेवा",
+  "description": "Independent digital citizen service discovery, office directory, document preparation, and public reporting platform for Nepal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
