@@ -51,7 +51,7 @@ export function AdminBatchGroupsManager({ onChanged }: { onChanged?: () => void 
   const [users, setUsers] = useState<AdminUserMini[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [filterMode, setFilterMode] = useState<'all' | 'featured' | 'active' | 'inactive'>('all');
+  const [filterMode, setFilterMode] = useState<'all' | 'occupational' | 'featured' | 'active' | 'inactive'>('all');
 
   const [showCreate, setShowCreate] = useState(false);
   const [createForm, setCreateForm] = useState({ ...EMPTY_FORM });
@@ -88,9 +88,14 @@ export function AdminBatchGroupsManager({ onChanged }: { onChanged?: () => void 
     loadData();
   }, [loadData]);
 
+  const isOccupationalGroup = (g: BatchGroupItem) =>
+    (g.category || '').startsWith('Occupation:') ||
+    /occupation|employee|business|student|technical|health|legal|profession/i.test(g.category || '');
+
   const filteredGroups = useMemo(() => {
     const q = search.trim().toLowerCase();
     return groups.filter((g) => {
+      if (filterMode === 'occupational' && !isOccupationalGroup(g)) return false;
       if (filterMode === 'featured' && !g.isFeatured) return false;
       if (filterMode === 'active' && !g.isActive) return false;
       if (filterMode === 'inactive' && g.isActive) return false;
@@ -308,6 +313,12 @@ export function AdminBatchGroupsManager({ onChanged }: { onChanged?: () => void 
               className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold text-[#0B2D6B]"
             >
               <option value="Batch & Society">Batch & Society</option>
+              <option value="Occupation: Employee">Occupation: Employee & Civil Service</option>
+              <option value="Occupation: Businessman">Occupation: Businessman & Traders</option>
+              <option value="Occupation: Student">Occupation: Student & Campus</option>
+              <option value="Occupation: Technical & IT">Occupation: Technical & IT</option>
+              <option value="Occupation: Healthcare">Occupation: Healthcare & Medical</option>
+              <option value="Occupation: Legal & Finance">Occupation: Legal & Finance</option>
               <option value="School / College Batch">School / College Batch</option>
               <option value="Ward / Community Society">Ward / Community Society</option>
               <option value="Office / Profession">Office / Profession</option>
@@ -388,6 +399,7 @@ export function AdminBatchGroupsManager({ onChanged }: { onChanged?: () => void 
           {(
             [
               { id: 'all', label: `All (${groups.length})` },
+              { id: 'occupational', label: `Occupational (${groups.filter(isOccupationalGroup).length})` },
               { id: 'featured', label: `Featured (${groups.filter((g) => g.isFeatured).length})` },
               { id: 'active', label: `Active (${groups.filter((g) => g.isActive).length})` },
               { id: 'inactive', label: `Hidden (${groups.filter((g) => !g.isActive).length})` },
@@ -450,6 +462,12 @@ export function AdminBatchGroupsManager({ onChanged }: { onChanged?: () => void 
               className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold"
             >
               <option value="Batch & Society">Batch & Society</option>
+              <option value="Occupation: Employee">Occupation: Employee & Civil Service</option>
+              <option value="Occupation: Businessman">Occupation: Businessman & Traders</option>
+              <option value="Occupation: Student">Occupation: Student & Campus</option>
+              <option value="Occupation: Technical & IT">Occupation: Technical & IT</option>
+              <option value="Occupation: Healthcare">Occupation: Healthcare & Medical</option>
+              <option value="Occupation: Legal & Finance">Occupation: Legal & Finance</option>
               <option value="School / College Batch">School / College Batch</option>
               <option value="Ward / Community Society">Ward / Community Society</option>
               <option value="Office / Profession">Office / Profession</option>
@@ -642,6 +660,9 @@ export function AdminBatchGroupsManager({ onChanged }: { onChanged?: () => void 
                     )}
                     <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700">
                       {g.memberCount} members
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">
+                      {g.postsCount || 0} posts
                     </span>
                   </div>
                   <div className="font-display font-black text-base text-[#0B2D6B] mt-1">{g.name}</div>

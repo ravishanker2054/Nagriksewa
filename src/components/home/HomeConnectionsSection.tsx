@@ -157,9 +157,6 @@ export function HomeConnectionsSection({
 
   useEffect(() => {
     loadConnections();
-    if (!user && activeTab === 'batches') {
-      setActiveTab('partners');
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
@@ -337,15 +334,11 @@ export function HomeConnectionsSection({
               ne: `नजिकका पसलहरू (${suggestedShops.length})`,
               en: `Suggested Shops (${suggestedShops.length})`,
             },
-            ...(user
-              ? [
-                  {
-                    key: 'batches' as const,
-                    ne: 'मेरो ब्याच समूह र साथीहरू',
-                    en: 'Batch Groups & Friends',
-                  },
-                ]
-              : []),
+            {
+              key: 'batches' as const,
+              ne: 'पेशागत र ब्याच समूह',
+              en: 'Occupational & Batch Groups',
+            },
           ].map((tab) => {
             const active = activeTab === tab.key;
             return (
@@ -662,19 +655,21 @@ export function HomeConnectionsSection({
               </div>
             )}
 
-            {/* TAB 5 (Logged-in Users): BATCH GROUPS */}
-            {activeTab === 'batches' && user && (
-              <BatchGroupsSection
-                compact
-                onSelectProfileUid={(uid) => setInternalProfileUid(uid)}
-              />
+            {/* TAB 5: BATCH GROUPS & OCCUPATIONAL SOCIETIES */}
+            {activeTab === 'batches' && (
+              <div id="batches-hub">
+                <BatchGroupsSection
+                  compact
+                  onSelectProfileUid={(uid) => setInternalProfileUid(uid)}
+                />
+              </div>
             )}
           </>
         )}
 
-        {/* Logged-in Batch Society Quick Section on Home (hidden when logged out so guest layout stays unchanged) */}
-        {user && activeTab !== 'batches' && (
-          <div className="pt-2">
+        {/* Occupational & Society Batch Groups Section on Home */}
+        {activeTab !== 'batches' && (
+          <div id="batches-hub" className="pt-2">
             <BatchGroupsSection
               compact
               onSelectProfileUid={(uid) => setInternalProfileUid(uid)}

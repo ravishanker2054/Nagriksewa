@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   Bell,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
   CreditCard,
@@ -12,6 +13,7 @@ import {
   Lock,
   MapPin,
   Mail,
+  Monitor,
   Printer,
   ShieldCheck,
   Smartphone,
@@ -25,11 +27,13 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useLanguage } from '../context/LanguageContext';
+import { usePWAInstall } from '../hooks/usePWAInstall';
 import { formatNepaliStatus } from '../i18n/translations';
 import type { CitizenVaultDoc } from '../components/CitizenDocumentWallet';
 import { OccupationAndDobFields } from '../components/OccupationAndDobFields';
 import { SeoHead } from '../components/SeoHead';
 import { MyBusinessManager } from '../components/MyBusinessManager';
+import { BatchGroupsSection } from '../components/BatchGroupsSection';
 import { getDivisionMeta } from '../lib/bookingCatalog';
 import { getNagarikCategory } from '../lib/nagarikDocuments';
 import {
@@ -155,6 +159,8 @@ export function CustomerDashboardPage({ section = 'overview' }: DashboardProps) 
   const { lang, setLang, t } = useLanguage();
   const { user, profile, loading, authFetch, refreshProfile } = useAuth();
   const { provinces, districts } = useData();
+  const navigate = useNavigate();
+  const pwa = usePWAInstall();
 
   const normalizeSection = (s: DashboardProps['section']) =>
     s === 'orders' ? 'overview' : s === 'requests' ? 'bookings' : s || 'overview';
@@ -593,31 +599,105 @@ export function CustomerDashboardPage({ section = 'overview' }: DashboardProps) 
           </div>
         </div>
 
-        {/* Full-Width Download App Glossy Pill Banner + Colorful Shortcut Tabs Grid (Mockup 4) */}
-        <Link
-          to="/mobile-app"
-          className="mb-4 w-full min-h-[64px] flex items-center justify-between gap-3 px-4 sm:px-6 py-3 rounded-full bg-gradient-to-r from-[#0058E6] via-[#0B74FF] to-[#0099FF] hover:brightness-105 text-white shadow-[0_8px_22px_rgba(0,102,255,0.28)] border-2 border-[#FFD000]/80 transition-all"
-        >
-          <span className="inline-flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-full bg-white/20 border border-white/50 flex items-center justify-center shrink-0">
-              <Download className="w-5 h-5 text-white" aria-hidden="true" />
-            </span>
-            <span className="min-w-0">
-              <span className="block font-display font-black text-base sm:text-lg leading-tight truncate">
-                {t('Download App', 'एप डाउनलोड गर्नुहोस्')}
+        {/* Full-Width Direct Platform App Install / Already Installed Pill Banner */}
+        {pwa.isInstalled ? (
+          <div className="mb-4 w-full min-h-[64px] flex items-center justify-between gap-3 px-4 sm:px-6 py-3 rounded-full bg-gradient-to-r from-[#159447] via-[#13B32B] to-[#0B8F1F] text-white shadow-[0_8px_22px_rgba(21,148,71,0.28)] border-2 border-[#FFD000]/80">
+            <span className="inline-flex items-center gap-3 min-w-0">
+              <span className="w-10 h-10 rounded-full bg-white/20 border border-white/50 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-5 h-5 text-white" aria-hidden="true" />
               </span>
-              <span className="block text-xs text-white/90 font-semibold truncate">
-                {t('Get the NagrikSewa Mobile App', 'नागरिकसेवा मोबाइल एप डाउनलोड गर्नुहोस्')}
+              <span className="min-w-0">
+                <span className="block font-display font-black text-base sm:text-lg leading-tight truncate">
+                  {t('Already Installed', 'पहिले नै इन्स्टल भइसकेको छ')}
+                </span>
+                <span className="block text-xs text-white/90 font-semibold truncate">
+                  {t('NagrikSewa App is installed on your device', 'नागरिकसेवा एप तपाईंको उपकरणमा सक्रिय छ')}
+                </span>
               </span>
             </span>
-          </span>
-          <span className="inline-flex items-center gap-2 shrink-0">
-            <span className="w-9 h-9 rounded-full bg-white/15 border border-[#FFD000] flex items-center justify-center">
-              <Smartphone className="w-4 h-4 text-[#FFD000]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-2 shrink-0">
+              <span className="w-9 h-9 rounded-full bg-white/15 border border-[#FFD000] flex items-center justify-center">
+                {pwa.isMobile ? (
+                  <Smartphone className="w-4 h-4 text-[#FFD000]" aria-hidden="true" />
+                ) : (
+                  <Monitor className="w-4 h-4 text-[#FFD000]" aria-hidden="true" />
+                )}
+              </span>
             </span>
-            <ChevronRight className="w-5 h-5 text-white" aria-hidden="true" />
-          </span>
-        </Link>
+          </div>
+        ) : pwa.inIframe && !pwa.canInstall ? (
+          <a
+            href={typeof window !== 'undefined' ? window.location.href : '/dashboard'}
+            target="_top"
+            rel="noopener noreferrer"
+            className="mb-4 w-full min-h-[64px] flex items-center justify-between gap-3 px-4 sm:px-6 py-3 rounded-full bg-gradient-to-r from-[#0058E6] via-[#0B74FF] to-[#0099FF] hover:brightness-105 text-white shadow-[0_8px_22px_rgba(0,102,255,0.28)] border-2 border-[#FFD000]/80 transition-all"
+          >
+            <span className="inline-flex items-center gap-3 min-w-0">
+              <span className="w-10 h-10 rounded-full bg-white/20 border border-white/50 flex items-center justify-center shrink-0">
+                <Download className="w-5 h-5 text-white" aria-hidden="true" />
+              </span>
+              <span className="min-w-0">
+                <span className="block font-display font-black text-base sm:text-lg leading-tight truncate">
+                  {pwa.isMobile
+                    ? t('Install Mobile App', 'मोबाइल एप इन्स्टल गर्नुहोस्')
+                    : t('Install Desktop App', 'डेस्कटप एप इन्स्टल गर्नुहोस्')}
+                </span>
+                <span className="block text-xs text-white/90 font-semibold truncate">
+                  {pwa.isMobile
+                    ? t('Install NagrikSewa directly on your phone', 'आफ्नो मोबाइलमा सिधै नागरिकसेवा एप इन्स्टल गर्नुहोस्')
+                    : t('Install NagrikSewa directly on your computer', 'आफ्नो कम्प्युटरमा सिधै नागरिकसेवा एप इन्स्टल गर्नुहोस्')}
+                </span>
+              </span>
+            </span>
+            <span className="inline-flex items-center gap-2 shrink-0">
+              <span className="w-9 h-9 rounded-full bg-white/15 border border-[#FFD000] flex items-center justify-center">
+                {pwa.isMobile ? (
+                  <Smartphone className="w-4 h-4 text-[#FFD000]" aria-hidden="true" />
+                ) : (
+                  <Monitor className="w-4 h-4 text-[#FFD000]" aria-hidden="true" />
+                )}
+              </span>
+              <ChevronRight className="w-5 h-5 text-white" aria-hidden="true" />
+            </span>
+          </a>
+        ) : (
+          <button
+            type="button"
+            disabled={pwa.installing}
+            onClick={() => void pwa.promptInstall()}
+            className="mb-4 w-full min-h-[64px] flex items-center justify-between gap-3 px-4 sm:px-6 py-3 rounded-full bg-gradient-to-r from-[#0058E6] via-[#0B74FF] to-[#0099FF] hover:brightness-105 text-white shadow-[0_8px_22px_rgba(0,102,255,0.28)] border-2 border-[#FFD000]/80 transition-all text-left disabled:opacity-70"
+          >
+            <span className="inline-flex items-center gap-3 min-w-0">
+              <span className="w-10 h-10 rounded-full bg-white/20 border border-white/50 flex items-center justify-center shrink-0">
+                <Download className="w-5 h-5 text-white" aria-hidden="true" />
+              </span>
+              <span className="min-w-0">
+                <span className="block font-display font-black text-base sm:text-lg leading-tight truncate">
+                  {pwa.installing
+                    ? t('Installing...', 'इन्स्टल हुँदैछ...')
+                    : pwa.isMobile
+                      ? t('Install Mobile App', 'मोबाइल एप इन्स्टल गर्नुहोस्')
+                      : t('Install Desktop App', 'डेस्कटप एप इन्स्टल गर्नुहोस्')}
+                </span>
+                <span className="block text-xs text-white/90 font-semibold truncate">
+                  {pwa.isMobile
+                    ? t('One-tap mobile app install for your device', 'मोबाइलमा एक क्लिकमै सिधै इन्स्टल गर्नुहोस्')
+                    : t('One-tap desktop app install for your computer', 'कम्प्युटरमा एक क्लिकमै सिधै इन्स्टल गर्नुहोस्')}
+                </span>
+              </span>
+            </span>
+            <span className="inline-flex items-center gap-2 shrink-0">
+              <span className="w-9 h-9 rounded-full bg-white/15 border border-[#FFD000] flex items-center justify-center">
+                {pwa.isMobile ? (
+                  <Smartphone className="w-4 h-4 text-[#FFD000]" aria-hidden="true" />
+                ) : (
+                  <Monitor className="w-4 h-4 text-[#FFD000]" aria-hidden="true" />
+                )}
+              </span>
+              <ChevronRight className="w-5 h-5 text-white" aria-hidden="true" />
+            </span>
+          </button>
+        )}
 
         {message && (
           <div className="mb-5 p-3.5 bg-white border-2 border-[#0066FF] rounded-2xl text-sm font-bold text-[#0B224B]">
@@ -766,13 +846,50 @@ export function CustomerDashboardPage({ section = 'overview' }: DashboardProps) 
                       <Layers className="w-4 h-4 text-[#FFD000]" aria-hidden="true" />
                       <span>{t('Apply Our Services', 'नयाँ सेवा आवेदन')}</span>
                     </Link>
-                    <Link
-                      to="/mobile-app"
-                      className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#17C431] to-[#0C9621] hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition-all"
-                    >
-                      <Smartphone className="w-4 h-4 text-[#FFD000]" aria-hidden="true" />
-                      <span>{t('Download App', 'एप डाउनलोड')}</span>
-                    </Link>
+                    {pwa.isInstalled ? (
+                      <span className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs sm:text-sm font-black">
+                        <CheckCircle2 className="w-4 h-4 text-[#159447]" aria-hidden="true" />
+                        <span>{t('Already Installed', 'पहिले नै इन्स्टल भइसकेको छ')}</span>
+                      </span>
+                    ) : pwa.inIframe && !pwa.canInstall ? (
+                      <a
+                        href={typeof window !== 'undefined' ? window.location.href : '/dashboard'}
+                        target="_top"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#17C431] to-[#0C9621] hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition-all"
+                      >
+                        {pwa.isMobile ? (
+                          <Smartphone className="w-4 h-4 text-[#FFD000]" aria-hidden="true" />
+                        ) : (
+                          <Monitor className="w-4 h-4 text-[#FFD000]" aria-hidden="true" />
+                        )}
+                        <span>
+                          {pwa.isMobile
+                            ? t('Install Mobile App', 'मोबाइल एप इन्स्टल')
+                            : t('Install Desktop App', 'डेस्कटप एप इन्स्टल')}
+                        </span>
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={pwa.installing}
+                        onClick={() => void pwa.promptInstall()}
+                        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#17C431] to-[#0C9621] hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition-all disabled:opacity-70"
+                      >
+                        {pwa.isMobile ? (
+                          <Smartphone className="w-4 h-4 text-[#FFD000]" aria-hidden="true" />
+                        ) : (
+                          <Monitor className="w-4 h-4 text-[#FFD000]" aria-hidden="true" />
+                        )}
+                        <span>
+                          {pwa.installing
+                            ? t('Installing...', 'इन्स्टल हुँदैछ...')
+                            : pwa.isMobile
+                              ? t('Install Mobile App', 'मोबाइल एप इन्स्टल')
+                              : t('Install Desktop App', 'डेस्कटप एप इन्स्टल')}
+                        </span>
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -1132,6 +1249,11 @@ export function CustomerDashboardPage({ section = 'overview' }: DashboardProps) 
                     ))}
                   </div>
                 )}
+              </div>
+
+              {/* Occupational & Society Batch Groups inside Account Partner Tab */}
+              <div className="pt-2">
+                <BatchGroupsSection compact mineDefault={false} />
               </div>
             </div>
           )}

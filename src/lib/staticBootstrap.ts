@@ -243,8 +243,8 @@ function buildStaticPayload(): StaticBootstrapPayload {
   }));
 
   const shopProducts: ShopProductItem[] = SEED_SHOP_PRODUCTS.map((sp, idx) => {
-    const { flipkartUrl: _omitFlipkartUrl, ...publicShopProduct } = sp as typeof sp & {
-      flipkartUrl?: string;
+    const { sourceRefUrl: _omitSourceRefUrl, ...publicShopProduct } = sp as typeof sp & {
+      sourceRefUrl?: string;
     };
     return {
       id: idx + 1,

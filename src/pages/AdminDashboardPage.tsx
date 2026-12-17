@@ -95,6 +95,7 @@ type AdminSection =
   | 'institutions'
   | 'news'
   | 'community'
+  | 'batches'
   | 'messages'
   | 'requests'
   | 'reports'
@@ -453,12 +454,16 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
     publishAs: 'official' as 'official' | 'self',
     postType: 'update',
     topic: 'General',
+    batchGroupId: '',
     title: '',
     content: '',
     imageUrl: '',
     videoUrl: '',
     isPinned: false,
   });
+  const [adminBatchGroups, setAdminBatchGroups] = useState<
+    { id: number; name: string; category?: string; isActive?: boolean }[]
+  >([]);
   const [publishingAdminPost, setPublishingAdminPost] = useState(false);
   const [uploadingAdminPostMedia, setUploadingAdminPostMedia] = useState<'image' | 'video' | null>(null);
 
@@ -531,6 +536,11 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
     if (tpRes.ok) {
       const tpData = await tpRes.json();
       setAdminTopics(tpData.topics || []);
+    }
+    const bgRes = await authFetch('/api/admin/batch-groups');
+    if (bgRes.ok) {
+      const bgData = await bgRes.json();
+      setAdminBatchGroups(Array.isArray(bgData.groups) ? bgData.groups : []);
     }
   }, [user, isStaff, authFetch]);
 
@@ -1625,7 +1635,11 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
     }
   };
 
-  const handleUploadAdminPostMedia = async (kind: 'image' | 'video', file?: File) => {
+  const handleUploadAdminPostMedia = async (
+    kind: 'image' | 'video',
+    file?: File,
+    target: 'new' | 'edit' = 'new'
+  ) => {
     if (!file) return;
     setUploadingAdminPostMedia(kind);
     try {
@@ -1634,12 +1648,18 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
       const res = await authFetch('/api/community/media', { method: 'POST', body: fd });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Upload failed.');
-      if (kind === 'video' || data.mediaType === 'video') {
+      if (target === 'edit') {
+        if (kind === 'video' || data.mediaType === 'video') {
+          setEditCommunityForm((prev) => ({ ...prev, videoUrl: data.url }));
+        } else {
+          setEditCommunityForm((prev) => ({ ...prev, imageUrl: data.url }));
+        }
+      } else if (kind === 'video' || data.mediaType === 'video') {
         setNewAdminPostForm((prev) => ({ ...prev, videoUrl: data.url }));
       } else {
         setNewAdminPostForm((prev) => ({ ...prev, imageUrl: data.url }));
       }
-      flashSuccess(`Uploaded ${file.name} for official post.`);
+      flashSuccess(`Uploaded ${file.name} for community post.`);
     } catch (err: unknown) {
       flashError(err instanceof Error ? err.message : 'Unable to upload media.');
     } finally {
@@ -1658,7 +1678,10 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
       const res = await authFetch('/api/admin/community/posts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newAdminPostForm),
+        body: JSON.stringify({
+          ...newAdminPostForm,
+          batchGroupId: newAdminPostForm.batchGroupId ? Number(newAdminPostForm.batchGroupId) : null,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Unable to publish post.');
@@ -1666,6 +1689,7 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
         publishAs: newAdminPostForm.publishAs,
         postType: 'update',
         topic: 'General',
+        batchGroupId: '',
         title: '',
         content: '',
         imageUrl: '',
@@ -1806,6 +1830,14 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
         pendingCommunityReports.length > 0
           ? `${t('Our Partner, Batches & Q&A', 'साझेदार, ब्याच र प्रश्नोत्तर')} (${pendingCommunityReports.length})`
           : t('Our Partner, Batches & Q&A', 'साझेदार, ब्याच र प्रश्नोत्तर'),
+      show: hasPerm('manageCommunity'),
+    },
+    {
+      key: 'batches',
+      label:
+        adminBatchGroups.length > 0
+          ? `${t('Occupational & Batch Groups', 'पेशागत र ब्याच समूह')} (${adminBatchGroups.length})`
+          : t('Occupational & Batch Groups', 'पेशागत र ब्याच समूह'),
       show: hasPerm('manageCommunity'),
     },
     {
@@ -1966,6 +1998,20 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
               </div>
               <p className="text-xs text-slate-600">
                 Add/edit partners, update Clients Found / Work Done / Commission Fee, highlight partners, and moderate posts & comments.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTab('batches')}
+              className="text-left bg-white border border-slate-200 hover:border-[#1877F2] rounded-xl p-5 space-y-1.5"
+            >
+              <Users className="w-5 h-5 text-[#1877F2]" aria-hidden="true" />
+              <div className="font-display font-bold text-base text-[#102A43]">
+                {t('Manage Occupational & Batch Groups', 'पेशागत र ब्याच समूह व्यवस्थापन')}
+              </div>
+              <p className="text-xs text-slate-600">
+                Create and manage occupational batches (Employee, Businessman, Student, Technical & IT, Healthcare, Legal) and batch members.
               </p>
             </button>
 
@@ -3517,7 +3563,7 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
               </Link>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               <select
                 value={newAdminPostForm.publishAs}
                 onChange={(e) =>
@@ -3553,6 +3599,20 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
                   )
                 )}
               </select>
+              <select
+                value={newAdminPostForm.batchGroupId}
+                onChange={(e) => setNewAdminPostForm({ ...newAdminPostForm, batchGroupId: e.target.value })}
+                className="bg-[#F5F8FC] border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-[#0B2D6B]"
+              >
+                <option value="">General Feed (No Batch)</option>
+                {adminBatchGroups
+                  .filter((bg) => bg.isActive !== false)
+                  .map((bg) => (
+                    <option key={bg.id} value={String(bg.id)}>
+                      Batch: {bg.name}
+                    </option>
+                  ))}
+              </select>
               <input
                 type="text"
                 placeholder="Post Title (optional)"
@@ -3570,52 +3630,77 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
               className="w-full bg-[#F5F8FC] border border-slate-200 focus:border-[#2385D1] focus:bg-white rounded-xl px-3.5 py-2.5 text-sm text-[#102A43]"
             />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input
-                type="text"
-                placeholder="Photo URL or click Upload Photo below"
-                value={newAdminPostForm.imageUrl}
-                onChange={(e) => setNewAdminPostForm({ ...newAdminPostForm, imageUrl: e.target.value })}
-                className="bg-[#F5F8FC] border border-slate-200 rounded-xl px-3 py-2 text-xs"
-              />
-              <input
-                type="text"
-                placeholder="Reel / Video / YouTube URL or upload MP4 below"
-                value={newAdminPostForm.videoUrl}
-                onChange={(e) => setNewAdminPostForm({ ...newAdminPostForm, videoUrl: e.target.value })}
-                className="bg-[#F5F8FC] border border-slate-200 rounded-xl px-3 py-2 text-xs"
-              />
-            </div>
-
             {(newAdminPostForm.imageUrl || newAdminPostForm.videoUrl) && (
-              <RichMediaViewer
-                imageUrl={newAdminPostForm.imageUrl}
-                videoUrl={newAdminPostForm.videoUrl}
-                alt={newAdminPostForm.title || 'Admin post preview'}
-                compact
-              />
+              <div className="space-y-2">
+                <RichMediaViewer
+                  imageUrl={newAdminPostForm.imageUrl}
+                  videoUrl={newAdminPostForm.videoUrl}
+                  alt={newAdminPostForm.title || 'Admin post preview'}
+                  compact
+                />
+                <div className="flex flex-wrap items-center gap-3">
+                  {newAdminPostForm.imageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setNewAdminPostForm((prev) => ({ ...prev, imageUrl: '' }))}
+                      className="text-xs font-bold text-red-700 hover:underline"
+                    >
+                      Remove Photo
+                    </button>
+                  )}
+                  {newAdminPostForm.videoUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setNewAdminPostForm((prev) => ({ ...prev, videoUrl: '' }))}
+                      className="text-xs font-bold text-red-700 hover:underline"
+                    >
+                      Remove Video
+                    </button>
+                  )}
+                </div>
+              </div>
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
               <div className="flex flex-wrap items-center gap-2.5">
-                <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F5F8FC] hover:bg-slate-200 text-xs font-bold text-[#0B2D6B] cursor-pointer">
-                  <ImageIcon className="w-4 h-4 text-[#159447]" />
-                  <span>{uploadingAdminPostMedia === 'image' ? 'Uploading...' : 'Upload Photo'}</span>
+                <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#42B72A] hover:bg-[#36A420] text-xs font-bold text-white cursor-pointer">
+                  <ImageIcon className="w-4 h-4" />
+                  <span>
+                    {uploadingAdminPostMedia === 'image'
+                      ? 'Uploading Photo...'
+                      : newAdminPostForm.imageUrl
+                        ? 'Change Photo'
+                        : 'Upload Photo (All Formats)'}
+                  </span>
                   <input
                     type="file"
-                    accept="image/png,image/jpeg,image/webp"
+                    accept="image/*,.jpg,.jpeg,.jfif,.png,.webp,.gif,.heic,.heif,.avif,.bmp,.tif,.tiff,.svg"
                     className="sr-only"
-                    onChange={(e) => handleUploadAdminPostMedia('image', e.target.files?.[0])}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.currentTarget.value = '';
+                      handleUploadAdminPostMedia('image', file, 'new');
+                    }}
                   />
                 </label>
-                <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F5F8FC] hover:bg-slate-200 text-xs font-bold text-[#0B2D6B] cursor-pointer">
-                  <Video className="w-4 h-4 text-[#EA580C]" />
-                  <span>{uploadingAdminPostMedia === 'video' ? 'Uploading...' : 'Upload Reel / Video'}</span>
+                <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1877F2] hover:bg-[#166FE5] text-xs font-bold text-white cursor-pointer">
+                  <Video className="w-4 h-4" />
+                  <span>
+                    {uploadingAdminPostMedia === 'video'
+                      ? 'Uploading Video...'
+                      : newAdminPostForm.videoUrl
+                        ? 'Change Video'
+                        : 'Upload Reel / Video (All Formats)'}
+                  </span>
                   <input
                     type="file"
-                    accept="video/mp4,video/webm"
+                    accept="video/*,.mp4,.m4v,.mov,.webm,.mkv,.avi,.3gp,.3g2,.ogv,.ogg,.mpeg,.mpg,.flv,.wmv,.ts"
                     className="sr-only"
-                    onChange={(e) => handleUploadAdminPostMedia('video', e.target.files?.[0])}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.currentTarget.value = '';
+                      handleUploadAdminPostMedia('video', file, 'new');
+                    }}
                   />
                 </label>
                 <label className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0B2D6B] cursor-pointer px-2">
@@ -3957,18 +4042,54 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
                     </option>
                   ))}
                 </select>
-                <input
-                  placeholder="Image URL"
-                  value={editCommunityForm.imageUrl}
-                  onChange={(e) => setEditCommunityForm({ ...editCommunityForm, imageUrl: e.target.value })}
-                  className="bg-[#F5F8FC] border border-slate-200 rounded-lg px-3 py-2 text-xs"
-                />
-                <input
-                  placeholder="Video / YouTube URL"
-                  value={editCommunityForm.videoUrl}
-                  onChange={(e) => setEditCommunityForm({ ...editCommunityForm, videoUrl: e.target.value })}
-                  className="bg-[#F5F8FC] border border-slate-200 rounded-lg px-3 py-2 text-xs"
-                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#42B72A] hover:bg-[#36A420] text-white text-xs font-bold cursor-pointer">
+                  <ImageIcon className="w-4 h-4" />
+                  <span>{editCommunityForm.imageUrl ? 'Change Photo' : 'Upload Photo (All Formats)'}</span>
+                  <input
+                    type="file"
+                    accept="image/*,.jpg,.jpeg,.jfif,.png,.webp,.gif,.heic,.heif,.avif,.bmp,.tif,.tiff,.svg"
+                    className="sr-only"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.currentTarget.value = '';
+                      handleUploadAdminPostMedia('image', file, 'edit');
+                    }}
+                  />
+                </label>
+                <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1877F2] hover:bg-[#166FE5] text-white text-xs font-bold cursor-pointer">
+                  <Video className="w-4 h-4" />
+                  <span>{editCommunityForm.videoUrl ? 'Change Video' : 'Upload Video (All Formats)'}</span>
+                  <input
+                    type="file"
+                    accept="video/*,.mp4,.m4v,.mov,.webm,.mkv,.avi,.3gp,.3g2,.ogv,.ogg,.mpeg,.mpg,.flv,.wmv,.ts"
+                    className="sr-only"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.currentTarget.value = '';
+                      handleUploadAdminPostMedia('video', file, 'edit');
+                    }}
+                  />
+                </label>
+                {editCommunityForm.imageUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setEditCommunityForm((prev) => ({ ...prev, imageUrl: '' }))}
+                    className="text-xs font-bold text-red-700 hover:underline"
+                  >
+                    Remove Photo
+                  </button>
+                )}
+                {editCommunityForm.videoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setEditCommunityForm((prev) => ({ ...prev, videoUrl: '' }))}
+                    className="text-xs font-bold text-red-700 hover:underline"
+                  >
+                    Remove Video
+                  </button>
+                )}
               </div>
               <textarea
                 rows={3}
@@ -4120,6 +4241,13 @@ export function AdminDashboardPage({ section = 'overview' }: { section?: AdminSe
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* 7B. DEDICATED BATCH GROUPS & OCCUPATIONAL SOCIETIES TAB */}
+      {tab === 'batches' && hasPerm('manageCommunity') && (
+        <div className="space-y-6">
+          <AdminBatchGroupsManager onChanged={loadAdmin} />
         </div>
       )}
 

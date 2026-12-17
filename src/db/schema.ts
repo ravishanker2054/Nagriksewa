@@ -804,7 +804,7 @@ export const shopProducts = pgTable('shop_products', {
   stockQty: integer('stock_qty').default(25).notNull(),
   imageUrl: text('image_url').default('').notNull(),
   videoUrl: text('video_url').default('').notNull(),
-  flipkartUrl: text('flipkart_url').default('').notNull(),
+  sourceRefUrl: text('source_ref_url').default('').notNull(),
   variantsJson: text('variants_json').default('[]').notNull(),
   highlightsJson: text('highlights_json').default('[]').notNull(),
   isFeatured: boolean('is_featured').default(false).notNull(),

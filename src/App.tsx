@@ -308,6 +308,7 @@ export default function App() {
                   <Route path="/admin/news" element={<AdminDashboardPage section="news" />} />
                   <Route path="/messages" element={<MessagesInboxPage />} />
                   <Route path="/admin/community" element={<AdminDashboardPage section="community" />} />
+                  <Route path="/admin/batches" element={<AdminDashboardPage section="batches" />} />
                   <Route path="/admin/messages" element={<AdminDashboardPage section="messages" />} />
                   <Route path="/admin/partners" element={<AdminDashboardPage section="community" />} />
                   <Route path="/admin/mentors" element={<AdminDashboardPage section="community" />} />

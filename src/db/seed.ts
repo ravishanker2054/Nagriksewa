@@ -1,6 +1,8 @@
 import { eq, sql } from 'drizzle-orm';
 import { db } from './index.ts';
 import {
+  batchGroupMembers,
+  batchGroups,
   bookingOfferings,
   businessCategories,
   businessOfferings,
@@ -52,8 +54,10 @@ import {
   SEED_COMMUNITY_TOPICS,
   SEED_HERO_CAROUSEL_PHOTOS,
   SEED_MARQUEE_NOTICES,
+  SEED_OCCUPATIONAL_BATCH_GROUPS,
   SEED_SHOP_CATEGORIES,
   SEED_SHOP_PRODUCTS,
+  STARTER_BATCH_POSTS,
   STARTER_COMMUNITY_POSTS,
   STARTER_PARTNERS,
 } from './catalogSeedData.ts';
@@ -61,13 +65,14 @@ import {
 let seedPromise: Promise<void> | null = null;
 
 async function runSeed(): Promise<void> {
-  // Fast-path: if core tables, expanded shop catalog, and Santosh Mistan Bandar are already seeded, skip redundant backfills
   const [
     provCount,
     bizCount,
     santoshCount,
     shopCount,
-    shopFlipkartReadyCount,
+    newShopCatsCount,
+    legacyShopProductsCount,
+    newCuratedProductsCount,
     heroCount,
     marqueeCount,
     sloganMarqueeCount,
@@ -75,6 +80,7 @@ async function runSeed(): Promise<void> {
     partnerReadyCount,
     highlightNewsCount,
     localSvcCount,
+    occBatchCount,
   ] = await Promise.all([
     db.select({ count: sql<number>`count(*)::int` }).from(provinces),
     db.select({ count: sql<number>`count(*)::int` }).from(localBusinesses),
@@ -85,8 +91,20 @@ async function runSeed(): Promise<void> {
     db.select({ count: sql<number>`count(*)::int` }).from(shopProducts),
     db
       .select({ count: sql<number>`count(*)::int` })
+      .from(shopCategories)
+      .where(
+        sql`${shopCategories.slug} IN ('glasses-eyewear','jackets-outerwear','readymade-jewellery','gifts-for-friends','baby-gifts','anniversary-gifts','birthday-gifts','office-decoration')`
+      ),
+    db
+      .select({ count: sql<number>`count(*)::int` })
       .from(shopProducts)
-      .where(sql`${shopProducts.flipkartUrl} <> ''`),
+      .where(
+        sql`${shopProducts.slug} LIKE 'fk-%' OR ${shopProducts.slug} IN ('himalayan-celebration-gift-hamper','customized-brass-tea-light-gift-set','wooden-montessori-shape-toy','organic-cotton-baby-swaddle','digital-ir-thermometer','handwoven-cotton-dhaka-shirt','brass-pooja-diya-set','vegan-leather-tote-handbag','pure-pashmina-winter-shawl','digital-air-fryer-4l','stainless-electric-kettle-2l','vitamin-c-radiance-serum','ceramide-hydrating-cream','anc-wireless-earbuds-pro','compact-gan-65w-charger','himalayan-wildflower-honey-jar','ilam-orthodox-green-tea-box')`
+      ),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(shopProducts)
+      .where(sql`${shopProducts.slug} LIKE 'ns-%'`),
     db.select({ count: sql<number>`count(*)::int` }).from(heroCarouselPhotos),
     db
       .select({ count: sql<number>`count(*)::int` })
@@ -111,21 +129,30 @@ async function runSeed(): Promise<void> {
       .from(news)
       .where(eq(news.isHighlight, true)),
     db.select({ count: sql<number>`count(*)::int` }).from(localServices),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(batchGroups)
+      .where(
+        sql`${batchGroups.slug} IN ('gov-civil-employees-batch','business-traders-batch','students-campus-batch','engineers-it-professionals-batch','health-medical-society-batch','legal-tax-advisors-batch')`
+      ),
   ]);
 
   if (
     (provCount[0]?.count ?? 0) > 0 &&
     (bizCount[0]?.count ?? 0) >= SEED_LOCAL_BUSINESSES.length &&
     (santoshCount[0]?.count ?? 0) > 0 &&
-    (shopCount[0]?.count ?? 0) >= SEED_SHOP_PRODUCTS.length &&
-    (shopFlipkartReadyCount[0]?.count ?? 0) >= SEED_SHOP_PRODUCTS.length &&
+    (shopCount[0]?.count ?? 0) > 0 &&
+    (newShopCatsCount[0]?.count ?? 0) >= 8 &&
+    (legacyShopProductsCount[0]?.count ?? 0) === 0 &&
+    (newCuratedProductsCount[0]?.count ?? 0) > 0 &&
     (heroCount[0]?.count ?? 0) > 0 &&
     (marqueeCount[0]?.count ?? 0) > 0 &&
     (sloganMarqueeCount[0]?.count ?? 0) >= 9 &&
     (govMarqueeCount[0]?.count ?? 0) >= 4 &&
     (partnerReadyCount[0]?.count ?? 0) >= 6 &&
     (highlightNewsCount[0]?.count ?? 0) > 0 &&
-    (localSvcCount[0]?.count ?? 0) > 0
+    (localSvcCount[0]?.count ?? 0) > 0 &&
+    (occBatchCount[0]?.count ?? 0) >= SEED_OCCUPATIONAL_BATCH_GROUPS.length
   ) {
     return;
   }
@@ -192,29 +219,22 @@ async function runSeed(): Promise<void> {
     }
   }
 
-  // Seed e-commerce categories & products if none exist yet
-  const existingShopCategories = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(shopCategories);
-  if ((existingShopCategories[0]?.count ?? 0) === 0) {
-    for (const sc of SEED_SHOP_CATEGORIES) {
-      await db
-        .insert(shopCategories)
-        .values(sc)
-        .onConflictDoNothing({ target: shopCategories.slug });
-    }
+  // Keep all existing shop categories and add any newly configured categories
+  for (const sc of SEED_SHOP_CATEGORIES) {
+    await db
+      .insert(shopCategories)
+      .values(sc)
+      .onConflictDoNothing({ target: shopCategories.slug });
   }
 
-  for (const sp of SEED_SHOP_PRODUCTS) {
-    await db
-      .insert(shopProducts)
-      .values(sp)
-      .onConflictDoNothing({ target: shopProducts.slug });
-    if (sp.flipkartUrl) {
+  // Remove old seeded products when migrating to the fresh 50-item fashion & wellness catalog
+  if ((legacyShopProductsCount[0]?.count ?? 0) > 0 || (newCuratedProductsCount[0]?.count ?? 0) === 0) {
+    await db.delete(shopProducts);
+    for (const sp of SEED_SHOP_PRODUCTS) {
       await db
-        .update(shopProducts)
-        .set({ flipkartUrl: sp.flipkartUrl, updatedAt: new Date() })
-        .where(sql`${shopProducts.slug} = ${sp.slug} AND ${shopProducts.flipkartUrl} = ''`);
+        .insert(shopProducts)
+        .values(sp)
+        .onConflictDoNothing({ target: shopProducts.slug });
     }
   }
 
@@ -271,6 +291,61 @@ async function runSeed(): Promise<void> {
     if ((existingOfficialPosts[0]?.count ?? 0) === 0) {
       for (const sp of STARTER_COMMUNITY_POSTS.filter((p) => p.authorUid === 'partner:nagriksewa-official')) {
         await db.insert(communityPosts).values(sp);
+      }
+    }
+  }
+
+  // Ensure Occupational Batch Groups & Starter Batch Posts exist idempotently
+  for (const bg of SEED_OCCUPATIONAL_BATCH_GROUPS) {
+    const { starterMemberUids, ...bgFields } = bg;
+    await db
+      .insert(batchGroups)
+      .values(bgFields)
+      .onConflictDoNothing({ target: batchGroups.slug });
+
+    const [groupRow] = await db
+      .select()
+      .from(batchGroups)
+      .where(eq(batchGroups.slug, bg.slug))
+      .limit(1);
+    if (!groupRow) continue;
+
+    const existingMemRows = await db
+      .select({ userUid: batchGroupMembers.userUid })
+      .from(batchGroupMembers)
+      .where(eq(batchGroupMembers.groupId, groupRow.id));
+    const memSet = new Set(existingMemRows.map((m) => m.userUid));
+    for (const mUid of Array.from(new Set([bg.creatorUid, ...starterMemberUids]))) {
+      if (!memSet.has(mUid)) {
+        await db.insert(batchGroupMembers).values({
+          groupId: groupRow.id,
+          userUid: mUid,
+          role: mUid === bg.creatorUid ? 'owner' : 'member',
+          addedByUid: bg.creatorUid,
+          status: 'active',
+        });
+        memSet.add(mUid);
+      }
+    }
+
+    const existingGroupPostCount = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(communityPosts)
+      .where(eq(communityPosts.batchGroupId, groupRow.id));
+    if ((existingGroupPostCount[0]?.count ?? 0) === 0) {
+      for (const bp of STARTER_BATCH_POSTS.filter((p) => p.batchSlug === bg.slug)) {
+        await db.insert(communityPosts).values({
+          authorUid: bp.authorUid,
+          postType: bp.postType,
+          topic: bp.topic,
+          title: bp.title,
+          content: bp.content,
+          imageUrl: bp.imageUrl,
+          videoUrl: '',
+          audience: 'public',
+          batchGroupId: groupRow.id,
+          isPinned: bp.isPinned,
+        });
       }
     }
   }

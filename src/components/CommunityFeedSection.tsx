@@ -191,7 +191,7 @@ export function CommunityFeedSection({
     initialBatchGroupId ? String(initialBatchGroupId) : ''
   );
   const [batchOptions, setBatchOptions] = useState<
-    { id: number; name: string; isMember?: boolean; isOwner?: boolean }[]
+    { id: number; name: string; category?: string; privacy?: string; isMember?: boolean; isOwner?: boolean }[]
   >([]);
   const [composerBatchId, setComposerBatchId] = useState('');
   const [messageTarget, setMessageTarget] = useState<MessageRecipient | null>(null);
@@ -577,7 +577,7 @@ export function CommunityFeedSection({
                       ))}
                     </select>
 
-                    {batchOptions.some((bg) => bg.isMember || bg.isOwner) && (
+                    {batchOptions.some((bg) => bg.isMember || bg.isOwner || bg.privacy !== 'friends') && (
                       <select
                         value={composerBatchId}
                         onChange={(e) => setComposerBatchId(e.target.value)}
@@ -586,10 +586,11 @@ export function CommunityFeedSection({
                       >
                         <option value="">{t('General Feed', 'सामान्य फिड')}</option>
                         {batchOptions
-                          .filter((bg) => bg.isMember || bg.isOwner)
+                          .filter((bg) => bg.isMember || bg.isOwner || bg.privacy !== 'friends')
                           .map((bg) => (
                             <option key={bg.id} value={String(bg.id)}>
                               {t('Batch:', 'ब्याच:')} {bg.name}
+                              {bg.isMember || bg.isOwner ? ` (${t('Joined', 'सदस्य')})` : ''}
                             </option>
                           ))}
                       </select>
@@ -831,6 +832,41 @@ export function CommunityFeedSection({
             </div>
           </div>
         </div>
+
+        {scope !== 'notices' && !authorUid && batchOptions.length > 0 && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pt-2.5 mt-2.5 border-t border-[#E7E3DA]">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#526273] shrink-0 mr-1">
+              {t('Batches:', 'ब्याच:')}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedBatchId('')}
+              className={`px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-colors ${
+                !selectedBatchId
+                  ? 'bg-[#0B2D6B] text-white'
+                  : 'bg-[#F8F6F0] text-[#526273] border border-[#E7E3DA] hover:text-[#0B2D6B]'
+              }`}
+            >
+              {t('All', 'सबै')}
+            </button>
+            {batchOptions.map((bg) => (
+              <button
+                key={bg.id}
+                type="button"
+                onClick={() =>
+                  setSelectedBatchId((cur) => (cur === String(bg.id) ? '' : String(bg.id)))
+                }
+                className={`px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-colors ${
+                  selectedBatchId === String(bg.id)
+                    ? 'bg-[#1877F2] text-white'
+                    : 'bg-[#EBF4FF] text-[#0B2D6B] border border-[#1877F2]/20 hover:border-[#1877F2]'
+                }`}
+              >
+                {bg.name}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Feed Stream */}

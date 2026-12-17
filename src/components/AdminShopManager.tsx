@@ -87,7 +87,7 @@ const EMPTY_PROD_FORM = {
   stockQty: '25',
   imageUrl: '/src/assets/images/shop_cat_gifts_toys_1796490723612.jpg',
   videoUrl: '',
-  flipkartUrl: '',
+  sourceRefUrl: '',
   variantsCsv: 'Standard',
   highlightsCsv: 'Nationwide Nepal Delivery, Verified Quality',
   isFeatured: true,
@@ -264,7 +264,7 @@ export function AdminShopManager({ onSuccess, onError }: Props) {
           stockQty: Number(prodForm.stockQty || 0),
           imageUrl: prodForm.imageUrl,
           videoUrl: prodForm.videoUrl,
-          flipkartUrl: prodForm.flipkartUrl,
+          sourceRefUrl: prodForm.sourceRefUrl,
           variants,
           highlights,
           isFeatured: prodForm.isFeatured,
@@ -748,7 +748,7 @@ export function AdminShopManager({ onSuccess, onError }: Props) {
             <div className="p-3 rounded-lg bg-amber-50/70 border border-amber-200 space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="block text-xs font-bold text-[#102A43]">
-                  Admin-Only Flipkart Reference Link (Private Procurement Row)
+                  Admin-Only Supplier Reference Link (Private Procurement Row)
                 </label>
                 <span className="text-[11px] font-semibold text-amber-800">
                   Hidden from customers & public APIs
@@ -757,14 +757,14 @@ export function AdminShopManager({ onSuccess, onError }: Props) {
               <div className="flex gap-2">
                 <input
                   type="url"
-                  value={prodForm.flipkartUrl}
-                  onChange={(e) => setProdForm({ ...prodForm, flipkartUrl: e.target.value })}
-                  placeholder="https://www.flipkart.com/search?q=..."
+                  value={prodForm.sourceRefUrl}
+                  onChange={(e) => setProdForm({ ...prodForm, sourceRefUrl: e.target.value })}
+                  placeholder="https://..."
                   className="flex-1 bg-white border border-amber-300 rounded-lg px-3 py-2 text-xs font-mono"
                 />
-                {prodForm.flipkartUrl && (
+                {prodForm.sourceRefUrl && (
                   <a
-                    href={prodForm.flipkartUrl}
+                    href={prodForm.sourceRefUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold whitespace-nowrap"
@@ -814,7 +814,7 @@ export function AdminShopManager({ onSuccess, onError }: Props) {
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="p-4 border-b border-slate-200 bg-[#F5F8FC] flex flex-wrap items-center justify-between gap-3">
               <div className="text-xs font-bold text-[#102A43]">
-                Admin Product Catalog ({products.length} total) — Includes Private Flipkart Reference Row
+                Admin Product Catalog ({products.length} total) — Includes Private Supplier Reference Row
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <input
@@ -877,16 +877,16 @@ export function AdminShopManager({ onSuccess, onError }: Props) {
                           </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          {prod.flipkartUrl && (
+                          {prod.sourceRefUrl && (
                             <a
-                              href={prod.flipkartUrl}
+                              href={prod.sourceRefUrl}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-amber-300 bg-amber-50 text-xs font-semibold text-amber-900 hover:bg-amber-100"
-                              title="Admin-only Flipkart source link (never shown to customers)"
+                              title="Admin-only supplier link (never shown to customers)"
                             >
                               <ExternalLink className="w-3 h-3" />
-                              <span>Flipkart Ref</span>
+                              <span>Source Ref</span>
                             </a>
                           )}
                           <button
@@ -909,7 +909,7 @@ export function AdminShopManager({ onSuccess, onError }: Props) {
                                 stockQty: String(prod.stockQty),
                                 imageUrl: prod.imageUrl,
                                 videoUrl: prod.videoUrl,
-                                flipkartUrl: prod.flipkartUrl || '',
+                                sourceRefUrl: prod.sourceRefUrl || '',
                                 variantsCsv: Array.isArray(vars) ? vars.join(', ') : '',
                                 highlightsCsv: Array.isArray(hls) ? hls.join(', ') : '',
                                 isFeatured: prod.isFeatured,
@@ -943,20 +943,20 @@ export function AdminShopManager({ onSuccess, onError }: Props) {
                         </div>
                       </div>
 
-                      {/* Admin-Only Flipkart Link Row */}
+                      {/* Admin-Only Supplier Link Row */}
                       <div className="pl-[68px] text-[11px] text-amber-800 flex flex-wrap items-center gap-2">
-                        <span className="font-semibold">Admin Flipkart Source Row:</span>
-                        {prod.flipkartUrl ? (
+                        <span className="font-semibold">Admin Supplier Source Row:</span>
+                        {prod.sourceRefUrl ? (
                           <a
-                            href={prod.flipkartUrl}
+                            href={prod.sourceRefUrl}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="font-mono text-[#2385D1] hover:underline truncate max-w-xl"
                           >
-                            {prod.flipkartUrl}
+                            {prod.sourceRefUrl}
                           </a>
                         ) : (
-                          <span className="text-slate-400 italic">Not saved yet (click Edit to add Flipkart link)</span>
+                          <span className="text-slate-400 italic">Optional internal procurement reference</span>
                         )}
                       </div>
                     </div>

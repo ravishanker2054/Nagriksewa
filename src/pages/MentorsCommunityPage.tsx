@@ -120,7 +120,9 @@ export function MentorsCommunityPage() {
   const [postType, setPostType] = useState<'guide' | 'reel' | 'video' | 'photo' | 'update' | 'question'>('guide');
   const [postTopic, setPostTopic] = useState('General');
   const [postBatchGroupId, setPostBatchGroupId] = useState('');
-  const [myBatches, setMyBatches] = useState<{ id: number; name: string; isMember?: boolean; isOwner?: boolean }[]>([]);
+  const [myBatches, setMyBatches] = useState<
+    { id: number; name: string; category?: string; privacy?: string; isMember?: boolean; isOwner?: boolean }[]
+  >([]);
   const [postTitle, setPostTitle] = useState('');
   const [postContent, setPostContent] = useState('');
   const [postImageUrl, setPostImageUrl] = useState('');
@@ -187,15 +189,14 @@ export function MentorsCommunityPage() {
   }, [decodedUid, loadDirectory, loadSinglePartner]);
 
   useEffect(() => {
-    if (!user) {
-      setMyBatches([]);
-      return;
-    }
     authFetch('/api/batch-groups')
       .then((r) => (r.ok ? parseJsonResponse<{ groups?: typeof myBatches }>(r) : null))
       .then((d) => {
         if (Array.isArray(d?.groups)) {
-          setMyBatches(d.groups.filter((g) => g.isMember || g.isOwner));
+          const postable = d.groups
+            .filter((g) => g.isMember || g.isOwner || g.privacy !== 'friends')
+            .sort((a, b) => Number(Boolean(b.isMember || b.isOwner)) - Number(Boolean(a.isMember || a.isOwner)));
+          setMyBatches(postable);
         }
       })
       .catch(() => {});
@@ -562,6 +563,7 @@ export function MentorsCommunityPage() {
                 {myBatches.map((bg) => (
                   <option key={bg.id} value={bg.id}>
                     {t(`Batch: ${bg.name}`, `ब्याच: ${bg.name}`)}
+                    {bg.isMember || bg.isOwner ? ` (${t('Joined', 'सदस्य')})` : ''}
                   </option>
                 ))}
               </select>
@@ -740,7 +742,10 @@ export function MentorsCommunityPage() {
               }`}
             >
               <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{t('Batch Groups & Add Friends', 'ब्याच समूह र साथी थप्नुहोस्')}</span>
+              <span>
+                {t('Occupational & Batch Groups', 'पेशागत र ब्याच समूह')}
+                {myBatches.length > 0 ? ` (${myBatches.length})` : ''}
+              </span>
             </button>
             <button
               type="button"

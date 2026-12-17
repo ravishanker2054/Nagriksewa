@@ -112,7 +112,9 @@ export function BatchGroupsSection({
   const [groups, setGroups] = useState<BatchGroupItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [scopeFilter, setScopeFilter] = useState<'all' | 'mine'>(mineDefault ? 'mine' : 'all');
+  const [scopeFilter, setScopeFilter] = useState<'all' | 'occupational' | 'mine'>(
+    mineDefault ? 'mine' : 'all'
+  );
 
   const [peopleOptions, setPeopleOptions] = useState<DirectoryPersonOption[]>([]);
   const [peopleSearch, setPeopleSearch] = useState('');
@@ -223,9 +225,16 @@ export function BatchGroupsSection({
     }
   }, [activeGroup?.id, loadGroupPosts]);
 
+  const isOccupationalGroup = (g: BatchGroupItem) =>
+    (g.category || '').startsWith('Occupation:') ||
+    /occupation|employee|business|student|technical|health|legal|profession/i.test(g.category || '');
+
   const displayedGroups = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return groups.filter((g) => {
+      if (scopeFilter === 'occupational' && !isOccupationalGroup(g)) {
+        return false;
+      }
       if (scopeFilter === 'mine' && user && !g.isMember && g.creatorUid !== user.uid) {
         return false;
       }
@@ -614,19 +623,30 @@ export function BatchGroupsSection({
             />
           </div>
 
-          {user && (
-            <div className="inline-flex items-center gap-1.5 bg-[#F4F8FF] p-1 rounded-xl border border-[#D4E4F8] shrink-0">
-              <button
-                type="button"
-                onClick={() => setScopeFilter('all')}
-                className={`px-3.5 py-2 rounded-lg text-xs font-black transition-colors ${
-                  scopeFilter === 'all'
-                    ? 'bg-[#0B2D6B] text-white shadow-xs'
-                    : 'text-[#0B2D6B] hover:bg-white'
-                }`}
-              >
-                {t('All Batches', 'सबै ब्याच')} ({groups.length})
-              </button>
+          <div className="inline-flex flex-wrap items-center gap-1.5 bg-[#F4F8FF] p-1 rounded-xl border border-[#D4E4F8] shrink-0">
+            <button
+              type="button"
+              onClick={() => setScopeFilter('all')}
+              className={`px-3.5 py-2 rounded-lg text-xs font-black transition-colors ${
+                scopeFilter === 'all'
+                  ? 'bg-[#0B2D6B] text-white shadow-xs'
+                  : 'text-[#0B2D6B] hover:bg-white'
+              }`}
+            >
+              {t('All Batches', 'सबै ब्याच')} ({groups.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setScopeFilter('occupational')}
+              className={`px-3.5 py-2 rounded-lg text-xs font-black transition-colors ${
+                scopeFilter === 'occupational'
+                  ? 'bg-[#159447] text-white shadow-xs'
+                  : 'text-[#159447] hover:bg-white'
+              }`}
+            >
+              {t('Occupational', 'पेशागत ब्याच')} ({groups.filter(isOccupationalGroup).length})
+            </button>
+            {user && (
               <button
                 type="button"
                 onClick={() => setScopeFilter('mine')}
@@ -639,8 +659,8 @@ export function BatchGroupsSection({
                 {t('My Batches', 'मेरो ब्याच')} (
                 {groups.filter((g) => g.isMember || g.creatorUid === user.uid).length})
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
 
@@ -737,6 +757,12 @@ export function BatchGroupsSection({
                 className="w-full bg-[#F5F8FC] border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold text-[#0B2D6B]"
               >
                 <option value="Batch & Society">{t('Batch & Society', 'ब्याच र समाज')}</option>
+                <option value="Occupation: Employee">{t('Occupation: Employee & Civil Service', 'पेशा: कर्मचारी तथा निजामती')}</option>
+                <option value="Occupation: Businessman">{t('Occupation: Business & Entrepreneurs', 'पेशा: व्यापारी तथा व्यवसायी')}</option>
+                <option value="Occupation: Student">{t('Occupation: Students & Scholars', 'पेशा: विद्यार्थी तथा क्याम्पस')}</option>
+                <option value="Occupation: Technical & IT">{t('Occupation: Engineers & IT Professionals', 'पेशा: इन्जिनियर तथा प्राविधिक')}</option>
+                <option value="Occupation: Healthcare">{t('Occupation: Healthcare & Medical', 'पेशा: स्वास्थ्य तथा चिकित्सा')}</option>
+                <option value="Occupation: Legal & Finance">{t('Occupation: Legal, Banking & Tax', 'पेशा: कानुन, बैंकिङ तथा कर')}</option>
                 <option value="School / College Batch">{t('School / College Batch', 'विद्यालय / कलेज ब्याच')}</option>
                 <option value="Ward / Community Society">{t('Ward / Community Society', 'वडा / टोल समाज')}</option>
                 <option value="Office / Profession">{t('Office / Profession', 'कार्यालय / पेशागत समूह')}</option>
@@ -1157,7 +1183,7 @@ export function BatchGroupsSection({
             {modalTab === 'posts' && (
               <div className="space-y-4">
                 {user ? (
-                  activeGroup.isMember || activeGroup.isOwner || isAdminUser ? (
+                  activeGroup.isMember || activeGroup.isOwner || isAdminUser || activeGroup.privacy === 'public' ? (
                     <form
                       onSubmit={handlePublishBatchPost}
                       className="bg-[#F4F8FF] border border-[#C9DDF8] rounded-2xl p-4 space-y-3"
@@ -1510,6 +1536,36 @@ export function BatchGroupsSection({
                         placeholder={t('Address', 'ठेगाना')}
                         className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm"
                       />
+                      <select
+                        value={editForm.category}
+                        onChange={(e) => setEditForm({ ...editForm, category: e.target.value })}
+                        className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold text-[#0B2D6B]"
+                      >
+                        <option value="Batch & Society">{t('Batch & Society', 'ब्याच र समाज')}</option>
+                        <option value="Occupation: Employee">{t('Occupation: Employee & Civil Service', 'पेशा: कर्मचारी तथा निजामती')}</option>
+                        <option value="Occupation: Businessman">{t('Occupation: Business & Entrepreneurs', 'पेशा: व्यापारी तथा व्यवसायी')}</option>
+                        <option value="Occupation: Student">{t('Occupation: Students & Scholars', 'पेशा: विद्यार्थी तथा क्याम्पस')}</option>
+                        <option value="Occupation: Technical & IT">{t('Occupation: Engineers & IT Professionals', 'पेशा: इन्जिनियर तथा प्राविधिक')}</option>
+                        <option value="Occupation: Healthcare">{t('Occupation: Healthcare & Medical', 'पेशा: स्वास्थ्य तथा चिकित्सा')}</option>
+                        <option value="Occupation: Legal & Finance">{t('Occupation: Legal, Banking & Tax', 'पेशा: कानुन, बैंकिङ तथा कर')}</option>
+                        <option value="School / College Batch">{t('School / College Batch', 'विद्यालय / कलेज ब्याच')}</option>
+                        <option value="Ward / Community Society">{t('Ward / Community Society', 'वडा / टोल समाज')}</option>
+                        <option value="Office / Profession">{t('Office / Profession', 'कार्यालय / पेशागत समूह')}</option>
+                        <option value="Study / Exam Group">{t('Study / Exam Group', 'अध्ययन / लोकसेवा समूह')}</option>
+                      </select>
+                      <select
+                        value={editForm.privacy}
+                        onChange={(e) =>
+                          setEditForm({
+                            ...editForm,
+                            privacy: e.target.value === 'friends' ? 'friends' : 'public',
+                          })
+                        }
+                        className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold text-[#0B2D6B]"
+                      >
+                        <option value="public">{t('Public Society', 'सार्वजनिक')}</option>
+                        <option value="friends">{t('Friends & Members Only', 'साथी र सदस्य मात्र')}</option>
+                      </select>
                     </div>
                     <textarea
                       rows={2}

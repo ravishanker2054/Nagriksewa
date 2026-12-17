@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import {
   Bot,
+  CheckCircle2,
   ChevronRight,
   Eye,
   EyeOff,
@@ -24,6 +25,7 @@ import { SocialAppLinks } from './SocialAppLinks';
 import { useLanguage } from '../context/LanguageContext';
 import { useData } from '../context/DataContext';
 import { useAiAssistant } from '../context/AiAssistantContext';
+import { usePWAInstall } from '../hooks/usePWAInstall';
 
 const FOOTER_HIMALAYA_BG = '/src/assets/images/footer_himalaya_pagoda_bg_1797348407444.jpg';
 
@@ -31,6 +33,7 @@ export function Footer() {
   const { t } = useLanguage();
   const { siteSettings } = useData();
   const { isVisible: aiVisible, toggleVisibility: toggleAiVisibility, openAssistant } = useAiAssistant();
+  const { isInstalled, isMobile, canInstall, inIframe, installing, promptInstall } = usePWAInstall();
 
   const cleanPhone = (siteSettings.phone || '+977-01-5970000').replace(/[^\d+]/g, '');
 
@@ -295,13 +298,38 @@ export function Footer() {
                 <Users className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{t('Our Partner', 'हाम्रो साझेदार')}</span>
               </Link>
-              <Link
-                to="/mobile-app"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#133A85]/90 hover:bg-[#1C4CA8] border border-[#60A5FA]/45 text-white text-xs font-bold shadow-sm transition-all"
-              >
-                <Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{t('Mobile App & Play Store', 'मोबाइल एप / प्ले स्टोर')}</span>
-              </Link>
+              {isInstalled ? (
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#15803D] border border-[#86EFAC]/50 text-white text-xs font-bold shadow-sm">
+                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t('Already Installed', 'पहिले नै इन्स्टल भइसकेको छ')}</span>
+                </span>
+              ) : inIframe && !canInstall ? (
+                <a
+                  href={typeof window !== 'undefined' ? window.location.href : '/'}
+                  target="_top"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#133A85]/90 hover:bg-[#1C4CA8] border border-[#60A5FA]/45 text-white text-xs font-bold shadow-sm transition-all"
+                >
+                  <Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{isMobile ? t('Install Mobile App', 'मोबाइल एप इन्स्टल') : t('Install Desktop App', 'डेस्कटप एप इन्स्टल')}</span>
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  disabled={installing}
+                  onClick={() => void promptInstall()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#133A85]/90 hover:bg-[#1C4CA8] border border-[#60A5FA]/45 text-white text-xs font-bold shadow-sm transition-all disabled:opacity-70"
+                >
+                  <Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>
+                    {installing
+                      ? t('Installing...', 'इन्स्टल हुँदैछ...')
+                      : isMobile
+                        ? t('Install Mobile App', 'मोबाइल एप इन्स्टल')
+                        : t('Install Desktop App', 'डेस्कटप एप इन्स्टल')}
+                  </span>
+                </button>
+              )}
               <Link
                 to="/dashboard"
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#0D2B66]/90 hover:bg-[#143D8C] border border-white/25 text-white text-xs font-bold shadow-sm transition-all"

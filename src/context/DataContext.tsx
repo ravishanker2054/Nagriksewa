@@ -199,7 +199,7 @@ export interface ShopProductItem {
   stockQty: number;
   imageUrl: string;
   videoUrl: string;
-  flipkartUrl?: string;
+  sourceRefUrl?: string;
   variantsJson: string;
   highlightsJson: string;
   isFeatured: boolean;

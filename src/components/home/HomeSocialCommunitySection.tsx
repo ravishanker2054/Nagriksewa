@@ -154,9 +154,19 @@ export function HomeSocialCommunitySection({
 
   // Batch Groups + Direct Message State
   const [batchGroups, setBatchGroups] = useState<
-    { id: number; name: string; isMember?: boolean; isOwner?: boolean; postsCount?: number }[]
+    {
+      id: number;
+      name: string;
+      category?: string;
+      privacy?: string;
+      isMember?: boolean;
+      isOwner?: boolean;
+      memberCount?: number;
+      postsCount?: number;
+    }[]
   >([]);
   const [selectedBatchFilterId, setSelectedBatchFilterId] = useState<number | null>(null);
+  const [joiningBatchId, setJoiningBatchId] = useState<number | null>(null);
   const [composerBatchId, setComposerBatchId] = useState('');
   const [messageTarget, setMessageTarget] = useState<MessageRecipient | null>(null);
 
@@ -200,25 +210,59 @@ export function HomeSocialCommunitySection({
     return DEFAULT_TOPICS;
   }, [communityTopics]);
 
-  const myJoinedBatches = useMemo(
-    () => batchGroups.filter((bg) => bg.isMember || bg.isOwner),
+  const postableBatches = useMemo(
+    () =>
+      [...batchGroups]
+        .filter((bg) => bg.isMember || bg.isOwner || bg.privacy !== 'friends')
+        .sort((a, b) => Number(Boolean(b.isMember || b.isOwner)) - Number(Boolean(a.isMember || a.isOwner))),
     [batchGroups]
   );
 
+  const occupationalBatches = useMemo(() => {
+    const occ = batchGroups.filter(
+      (bg) =>
+        (bg.category || '').startsWith('Occupation:') ||
+        /occupation|employee|business|student|technical|health|legal|profession/i.test(bg.category || '')
+    );
+    return occ.length > 0 ? occ : batchGroups.slice(0, 6);
+  }, [batchGroups]);
+
+  const loadBatchGroups = useCallback(async () => {
+    try {
+      const r = await authFetch('/api/batch-groups');
+      if (!r.ok) return;
+      const d = await parseJsonResponse<{ groups?: typeof batchGroups }>(r);
+      if (Array.isArray(d?.groups)) {
+        setBatchGroups(d.groups);
+      }
+    } catch {
+      // ignore background batch load error
+    }
+  }, [authFetch]);
+
   useEffect(() => {
-    let active = true;
-    authFetch('/api/batch-groups')
-      .then((r) => (r.ok ? parseJsonResponse<{ groups?: typeof batchGroups }>(r) : null))
-      .then((d) => {
-        if (active && Array.isArray(d?.groups)) {
-          setBatchGroups(d.groups);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [authFetch, user?.uid]);
+    loadBatchGroups();
+  }, [loadBatchGroups, user?.uid]);
+
+  const handleQuickJoinBatch = async (batchId: number) => {
+    if (!user) {
+      navigate('/login');
+      return;
+    }
+    setJoiningBatchId(batchId);
+    try {
+      const res = await authFetch(`/api/batch-groups/${batchId}/members`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ memberUid: user.uid }),
+      });
+      if (res.ok) {
+        await loadBatchGroups();
+      }
+    } finally {
+      setJoiningBatchId(null);
+    }
+  };
 
   const loadFeed = useCallback(
     async (targetPage = 1, append = false) => {
@@ -366,7 +410,7 @@ export function HomeSocialCommunitySection({
       setComposerOpen(false);
       setComposerSuccess(t('Your post is live in the community feed!', 'तपाईंको पोस्ट समुदाय फिडमा प्रकाशित भयो!'));
       window.setTimeout(() => setComposerSuccess(''), 3500);
-      await loadFeed(1, false);
+      await Promise.all([loadFeed(1, false), loadBatchGroups()]);
     } catch (err: unknown) {
       setComposerError(err instanceof Error ? err.message : t('Post failed.', 'पोस्ट गर्न सकिएन।'));
     } finally {
@@ -685,9 +729,10 @@ export function HomeSocialCommunitySection({
                 className="min-h-[48px] bg-[#F0F2F5] border border-[#CED0D4] rounded-xl px-3.5 py-2.5 text-sm sm:text-[15px] font-semibold text-[#050505]"
               >
                 <option value="">{t('Post to: General Community', 'पोस्ट स्थान: सामान्य समुदाय')}</option>
-                {myJoinedBatches.map((bg) => (
+                {postableBatches.map((bg) => (
                   <option key={bg.id} value={String(bg.id)}>
                     {t('Batch:', 'ब्याच:')} {bg.name}
+                    {bg.isMember || bg.isOwner ? ` (${t('Joined', 'सदस्य')})` : ''}
                   </option>
                 ))}
               </select>
@@ -877,6 +922,83 @@ export function HomeSocialCommunitySection({
             ))}
           </select>
         </div>
+
+        {/* Occupational Batch Quick Join, Filter & Post Strip */}
+        {occupationalBatches.length > 0 && (
+          <div className="pt-2.5 border-t border-[#E4E6EB] space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#0B2D6B]">
+                <Users className="w-3.5 h-3.5 text-[#1877F2]" aria-hidden="true" />
+                <span>{t('Occupational Batches (Join, View Posts & Post)', 'पेशागत ब्याचहरू (जोडिनुहोस्, पोस्ट हेर्नुहोस् र लेख्नुहोस्)')}</span>
+              </div>
+              {selectedBatchFilterId !== null && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedBatchFilterId(null);
+                    setActiveTab('for_you');
+                  }}
+                  className="text-xs font-bold text-[#1877F2] hover:underline"
+                >
+                  {t('Clear Batch Filter', 'ब्याच फिल्टर हटाउनुहोस्')}
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              {occupationalBatches.map((bg) => {
+                const isSelected = activeTab === 'batches' && selectedBatchFilterId === bg.id;
+                const joined = Boolean(bg.isMember || bg.isOwner);
+                return (
+                  <div
+                    key={bg.id}
+                    className={`inline-flex items-center gap-1 rounded-xl border p-1 shrink-0 transition-colors ${
+                      isSelected
+                        ? 'bg-[#0B2D6B] border-[#0B2D6B] text-white'
+                        : 'bg-[#F4F8FF] border-[#D4E4F8] text-[#0B2D6B]'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('batches');
+                        setSelectedBatchFilterId((cur) => (cur === bg.id ? null : bg.id));
+                      }}
+                      className="px-2.5 py-1 text-xs font-extrabold whitespace-nowrap hover:underline"
+                      title={t('View posts in this batch', 'यस ब्याचका पोस्ट हेर्नुहोस्')}
+                    >
+                      {bg.name}
+                      {typeof bg.postsCount === 'number' ? ` (${bg.postsCount})` : ''}
+                    </button>
+
+                    {joined ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setComposerBatchId(String(bg.id));
+                          setComposerOpen(true);
+                        }}
+                        className="px-2 py-1 rounded-lg bg-[#42B72A] hover:bg-[#36A420] text-white text-[11px] font-black whitespace-nowrap"
+                        title={t('Post directly in this batch', 'यस ब्याचमा पोस्ट लेख्नुहोस्')}
+                      >
+                        + {t('Post', 'पोस्ट')}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={joiningBatchId === bg.id}
+                        onClick={() => handleQuickJoinBatch(bg.id)}
+                        className="px-2 py-1 rounded-lg bg-[#1877F2] hover:bg-[#166FE5] text-white text-[11px] font-black whitespace-nowrap disabled:opacity-60"
+                      >
+                        {joiningBatchId === bg.id ? '...' : t('Join', 'जोडिनुहोस्')}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* FEED POSTS LIST */}

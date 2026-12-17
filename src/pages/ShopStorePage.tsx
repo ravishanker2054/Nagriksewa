@@ -3,9 +3,14 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowRight,
   Baby,
+  Cake,
   Check,
+  Gem,
   Gift,
+  Glasses,
+  Heart,
   HeartPulse,
+  LampDesk,
   Laptop,
   Minus,
   Package,
@@ -20,6 +25,7 @@ import {
   ToyBrick,
   Truck,
   Tv,
+  Users,
   X,
 } from 'lucide-react';
 import { useData, type ShopProductItem } from '../context/DataContext';
@@ -30,17 +36,31 @@ import { RichMediaViewer } from '../components/RichMediaViewer';
 
 function getCategoryIcon(slug: string) {
   switch (slug) {
+    case 'glasses-eyewear':
+      return Glasses;
+    case 'jackets-outerwear':
+    case 'fashion':
+    case 'ladies-items':
+      return Shirt;
+    case 'readymade-jewellery':
+      return Gem;
+    case 'gifts-for-friends':
+      return Users;
+    case 'baby-gifts':
+    case 'baby-care':
+      return Baby;
+    case 'anniversary-gifts':
+      return Heart;
+    case 'birthday-gifts':
+      return Cake;
+    case 'office-decoration':
+      return LampDesk;
     case 'gift-items':
       return Gift;
     case 'toys-games':
       return ToyBrick;
-    case 'baby-care':
-      return Baby;
     case 'health-care':
       return HeartPulse;
-    case 'fashion':
-    case 'ladies-items':
-      return Shirt;
     case 'home-appliances':
       return Tv;
     case 'skincare-beauty':
@@ -183,14 +203,14 @@ export function ShopStorePage() {
             </div>
             <h1 className="font-editorial text-3xl sm:text-4xl font-bold text-white leading-tight">
               {t(
-                'Gifts, Baby Care, Skincare, Fashion & Home Appliances Delivered Across Nepal.',
-                'उपहार, शिशु हेरचाह, स्किनकेयर, फेसन र घरायसी सामग्री — देशभर डेलिभरी।'
+                'Fashion, Eyewear, Jackets, Jewellery, Toys, Curated Gifts & Wellness Delivered Across Nepal.',
+                'फेसन, चस्मा, ज्याकेट, गहना, खेलौना, विशेष उपहार र वेलनेस सामग्री — देशभर डेलिभरी।'
               )}
             </h1>
             <p className="text-sm sm:text-base text-slate-200 leading-relaxed max-w-xl">
               {t(
-                'Browse curated categories including Gift Items, Toys, Baby Care Products, Health Care Devices, Fashion, Ladies Items, Skincare, and Home Appliances with transparent NPR pricing.',
-                'उपहार सामग्री, खेलौना, शिशु हेरचाह, स्वास्थ्य उपकरण, फेसन, लेडिज सामान, स्किनकेयर र घरायसी उपकरणहरू एउटै भरपर्दो अनलाइन पसलबाट अर्डर गर्नुहोस्।'
+                'Shop curated bestsellers across Glass & Eyewear, Jackets, Readymade Jewellery, Toys, Birthday & Anniversary Gifts, Friends & Baby Gifts, Office Decoration Ideas, Fashion & Wellness.',
+                'चस्मा, ज्याकेट, रेडिमेड गहना, खेलौना, जन्मदिन तथा वार्षिकोत्सव उपहार, साथी र शिशु उपहार, अफिस सजावट, फेसन र वेलनेसका शीर्ष सामग्री छान्नुहोस्।'
               )}
             </p>
 
@@ -206,8 +226,8 @@ export function ShopStorePage() {
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder={t(
-                    'Search gift hampers, baby care, skincare, kettle, tote...',
-                    'उपहार, बेबी केयर, स्किनकेयर, एयर फ्रायर वा ब्याग खोज्नुहोस्...'
+                    'Search jackets, glasses, jewellery, toys, gifts, wellness, desk decor...',
+                    'ज्याकेट, चस्मा, गहना, खेलौना, उपहार, वेलनेस वा अफिस सजावट खोज्नुहोस्...'
                   )}
                   className="w-full pl-10 pr-4 py-2.5 text-sm border border-[#E7E3DA] rounded-xl bg-[#F8F6F0] text-[#10243A] placeholder-[#526273]/70 focus:outline-none focus:border-[#C9A45C] focus:bg-white"
                 />

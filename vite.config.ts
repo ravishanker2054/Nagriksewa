@@ -21,9 +21,17 @@ export default defineConfig(() => {
       VitePWA({
         registerType: 'autoUpdate',
         devOptions: {
-          enabled: false,
+          enabled: true,
+          type: 'module',
         },
-        includeAssets: ['favicon.ico', 'icon.svg', 'apple-touch-icon.png'],
+        includeAssets: [
+          'favicon.ico',
+          'icon.svg',
+          'apple-touch-icon.png',
+          'pwa-192x192.png',
+          'pwa-512x512.png',
+          'pwa-maskable-512x512.png',
+        ],
         manifest: {
           id: base,
           name: 'NagrikSewa — Citizen Portal & Shop',
@@ -33,25 +41,26 @@ export default defineConfig(() => {
           theme_color: '#102A43',
           background_color: '#F5F8FC',
           display: 'standalone',
-          orientation: 'portrait-primary',
+          display_override: ['window-controls-overlay', 'standalone'],
+          orientation: 'any',
           scope: base,
           start_url: base,
           categories: ['utilities', 'shopping', 'government'],
           icons: [
             {
-              src: 'pwa-192x192.png',
+              src: `${base}pwa-192x192.png`,
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: 'pwa-512x512.png',
+              src: `${base}pwa-512x512.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: 'pwa-maskable-512x512.png',
+              src: `${base}pwa-maskable-512x512.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',

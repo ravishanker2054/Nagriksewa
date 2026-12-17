@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bot,
+  CheckCircle2,
   Eye,
   EyeOff,
   Home,
@@ -27,6 +28,7 @@ import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useChromeVisibility } from '../context/ChromeVisibilityContext';
 import { useAiAssistant } from '../context/AiAssistantContext';
+import { usePWAInstall } from '../hooks/usePWAInstall';
 import { UI_COPY } from '../i18n/translations';
 import { CallNowModal } from './CallNowModal';
 
@@ -37,6 +39,7 @@ export function Header() {
   const { siteSettings } = useData();
   const { chromeVisible, setLock } = useChromeVisibility();
   const { isVisible: aiVisible, toggleVisibility: toggleAiVisibility, openAssistant } = useAiAssistant();
+  const { canInstall, isInstalled, isMobile, inIframe, installing, promptInstall } = usePWAInstall();
   const navigate = useNavigate();
 
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -389,14 +392,46 @@ export function Header() {
                   <span className="tabular-nums">{siteSettings.phone}</span>
                   <NepalFlag className="w-4 h-4" />
                 </a>
-                <Link
-                  to="/mobile-app"
-                  onClick={() => setPortalsMenuOpen(false)}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#15B82E] to-[#0A9922] hover:from-[#129E26] hover:to-[#08801C] text-white text-[14px] font-bold transition-colors"
-                >
-                  <Smartphone className="w-4 h-4" aria-hidden="true" />
-                  <span>{t('Download Mobile App & Play Store', 'मोबाइल एप / प्ले स्टोर')}</span>
-                </Link>
+                {isInstalled ? (
+                  <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#ECFDF5] border border-[#16A34A]/40 text-[#15803D] text-[14px] font-extrabold">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{t('Already Installed', 'पहिले नै इन्स्टल भइसकेको छ')}</span>
+                  </span>
+                ) : inIframe && !canInstall ? (
+                  <a
+                    href={typeof window !== 'undefined' ? window.location.href : '/'}
+                    target="_top"
+                    rel="noopener noreferrer"
+                    onClick={() => setPortalsMenuOpen(false)}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#15B82E] to-[#0A9922] hover:from-[#129E26] hover:to-[#08801C] text-white text-[14px] font-bold transition-colors"
+                  >
+                    <Smartphone className="w-4 h-4" aria-hidden="true" />
+                    <span>
+                      {isMobile
+                        ? t('Install Mobile App', 'मोबाइल एप इन्स्टल')
+                        : t('Install Desktop App', 'डेस्कटप एप इन्स्टल')}
+                    </span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={installing}
+                    onClick={async () => {
+                      setPortalsMenuOpen(false);
+                      await promptInstall();
+                    }}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#15B82E] to-[#0A9922] hover:from-[#129E26] hover:to-[#08801C] text-white text-[14px] font-bold transition-colors disabled:opacity-70"
+                  >
+                    <Smartphone className="w-4 h-4" aria-hidden="true" />
+                    <span>
+                      {installing
+                        ? t('Installing...', 'इन्स्टल हुँदैछ...')
+                        : isMobile
+                          ? t('Install Mobile App', 'मोबाइल एप इन्स्टल')
+                          : t('Install Desktop App', 'डेस्कटप एप इन्स्टल')}
+                    </span>
+                  </button>
+                )}
                 <Link
                   to="/request-service"
                   onClick={() => setPortalsMenuOpen(false)}
@@ -650,16 +685,50 @@ export function Header() {
               </span>
             </Link>
 
-            <Link
-              to="/mobile-app"
-              onClick={() => setMobileOpen(false)}
-              className="flex items-center justify-between gap-2.5 min-h-[60px] px-4 py-3.5 rounded-2xl border-2 border-[#A7F3D0]/60 bg-gradient-to-r from-[#159447] via-[#10B981] to-[#0D9488] text-white text-[15px] font-black shadow-lg hover:shadow-xl active:scale-[0.98] transition-all text-left"
-            >
-              <span className="leading-snug truncate">{t('Download App', 'एप डाउनलोड')}</span>
-              <span className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-                <Smartphone className="w-5 h-5 text-[#FACC15]" aria-hidden="true" />
-              </span>
-            </Link>
+            {isInstalled ? (
+              <div className="flex items-center justify-between gap-2.5 min-h-[60px] px-4 py-3.5 rounded-2xl border-2 border-[#86EFAC] bg-[#ECFDF5] text-[#15803D] text-[15px] font-black shadow-sm">
+                <span className="leading-snug truncate">{t('Already Installed', 'इन्स्टल भइसकेको छ')}</span>
+                <span className="w-9 h-9 rounded-xl bg-[#16A34A] flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-5 h-5 text-white" aria-hidden="true" />
+                </span>
+              </div>
+            ) : inIframe && !canInstall ? (
+              <a
+                href={typeof window !== 'undefined' ? window.location.href : '/'}
+                target="_top"
+                rel="noopener noreferrer"
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center justify-between gap-2.5 min-h-[60px] px-4 py-3.5 rounded-2xl border-2 border-[#A7F3D0]/60 bg-gradient-to-r from-[#159447] via-[#10B981] to-[#0D9488] text-white text-[15px] font-black shadow-lg hover:shadow-xl active:scale-[0.98] transition-all text-left"
+              >
+                <span className="leading-snug truncate">
+                  {isMobile ? t('Install Mobile App', 'मोबाइल एप इन्स्टल') : t('Install Desktop App', 'डेस्कटप एप इन्स्टल')}
+                </span>
+                <span className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                  <Smartphone className="w-5 h-5 text-[#FACC15]" aria-hidden="true" />
+                </span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                disabled={installing}
+                onClick={async () => {
+                  setMobileOpen(false);
+                  await promptInstall();
+                }}
+                className="flex items-center justify-between gap-2.5 min-h-[60px] px-4 py-3.5 rounded-2xl border-2 border-[#A7F3D0]/60 bg-gradient-to-r from-[#159447] via-[#10B981] to-[#0D9488] text-white text-[15px] font-black shadow-lg hover:shadow-xl active:scale-[0.98] transition-all text-left disabled:opacity-70"
+              >
+                <span className="leading-snug truncate">
+                  {installing
+                    ? t('Installing...', 'इन्स्टल हुँदैछ...')
+                    : isMobile
+                      ? t('Install Mobile App', 'मोबाइल एप इन्स्टल')
+                      : t('Install Desktop App', 'डेस्कटप एप इन्स्टल')}
+                </span>
+                <span className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                  <Smartphone className="w-5 h-5 text-[#FACC15]" aria-hidden="true" />
+                </span>
+              </button>
+            )}
 
             <button
               type="button"

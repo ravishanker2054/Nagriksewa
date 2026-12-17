@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowUp,
+  CheckCircle2,
   Home,
   Layers,
   LogIn,
@@ -13,12 +14,14 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useChromeVisibility } from '../context/ChromeVisibilityContext';
+import { usePWAInstall } from '../hooks/usePWAInstall';
 
 export function MobileBottomNav() {
   const { pathname } = useLocation();
   const { user, unreadMessages } = useAuth();
   const { t } = useLanguage();
   const { chromeVisible, scrolledPastTop, nearBottomFooter } = useChromeVisibility();
+  const { isInstalled, isMobile, canInstall, inIframe, installing, promptInstall } = usePWAInstall();
 
   const items = [
     {
@@ -146,13 +149,38 @@ export function MobileBottomNav() {
           </span>
         </Link>
 
-        <Link
-          to="/mobile-app"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#1877F2] hover:bg-[#166FE5] text-white text-[14px] font-bold whitespace-nowrap transition-colors"
-        >
-          <Smartphone className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>{t('App', 'एप')}</span>
-        </Link>
+        {isInstalled ? (
+          <span className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#ECFDF5] border border-[#16A34A]/40 text-[#15803D] text-[14px] font-extrabold whitespace-nowrap">
+            <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{t('Already Installed', 'इन्स्टल भयो')}</span>
+          </span>
+        ) : inIframe && !canInstall ? (
+          <a
+            href={typeof window !== 'undefined' ? window.location.href : '/'}
+            target="_top"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#159447] hover:bg-[#117A3B] text-white text-[14px] font-bold whitespace-nowrap transition-colors"
+          >
+            <Smartphone className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{isMobile ? t('Install App', 'एप इन्स्टल') : t('Install Desktop', 'डेस्कटप एप')}</span>
+          </a>
+        ) : (
+          <button
+            type="button"
+            disabled={installing}
+            onClick={() => void promptInstall()}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#159447] hover:bg-[#117A3B] text-white text-[14px] font-bold whitespace-nowrap transition-colors disabled:opacity-70"
+          >
+            <Smartphone className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>
+              {installing
+                ? t('Installing...', 'इन्स्टल हुँदैछ...')
+                : isMobile
+                  ? t('Install App', 'एप इन्स्टल')
+                  : t('Install Desktop', 'डेस्कटप एप')}
+            </span>
+          </button>
+        )}
 
         <button
           type="button"

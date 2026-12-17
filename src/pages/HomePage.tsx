@@ -319,6 +319,7 @@ export function HomePage() {
           >
             {[
               { href: '#community-feed', labelNe: 'समुदाय फिड', labelEn: 'Community Feed' },
+              { href: '#batches-hub', labelNe: 'पेशागत ब्याच', labelEn: 'Occupational Batches' },
               { href: '#connections-hub', labelNe: 'साथी र साझेदार', labelEn: 'Friends & Partners' },
               { href: '#reels-section', labelNe: 'रिल्स र भिडियो', labelEn: 'Reels & Videos' },
               { href: '#products-near-me', labelNe: 'नजिकका सामान र सेवा', labelEn: 'Near Me' },

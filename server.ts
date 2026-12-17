@@ -320,8 +320,8 @@ function sanitizeNavTarget(url: string | undefined | null, fallback = '/services
   return sanitizeSafeUrl(trimmed) || fallback;
 }
 
-function stripFlipkartUrl<T extends { flipkartUrl?: string | null }>(prod: T): Omit<T, 'flipkartUrl'> {
-  const { flipkartUrl: _hidden, ...publicProd } = prod;
+function stripSourceRefUrl<T extends { sourceRefUrl?: string | null }>(prod: T): Omit<T, 'sourceRefUrl'> {
+  const { sourceRefUrl: _hidden, ...publicProd } = prod;
   return publicProd;
 }
 
@@ -738,7 +738,7 @@ async function startServer() {
         bookingOfferings: offeringRows,
         communityTopics: topicRows,
         shopCategories: shopCatRows,
-        shopProducts: shopProdRows.map(stripFlipkartUrl),
+        shopProducts: shopProdRows.map(stripSourceRefUrl),
         marqueeNotices: marqueeRows,
         heroCarouselPhotos: heroPhotoRows,
         businessCategories: bizCatRows,
@@ -3024,15 +3024,23 @@ async function startServer() {
         const isStaffPoster = ['super_admin', 'admin', 'content_editor', 'service_operator'].includes(
           req.profile!.role
         );
-        if (targetBatch.creatorUid !== req.profile!.uid && !isStaffPoster) {
-          const [membership] = await db
-            .select()
-            .from(batchGroupMembers)
-            .where(and(eq(batchGroupMembers.groupId, batchGroupId), eq(batchGroupMembers.userUid, req.profile!.uid)))
-            .limit(1);
-          if (!membership) {
-            return res.status(403).json({ error: 'Join this batch group first before posting inside it.' });
+        const [membership] = await db
+          .select()
+          .from(batchGroupMembers)
+          .where(and(eq(batchGroupMembers.groupId, batchGroupId), eq(batchGroupMembers.userUid, req.profile!.uid)))
+          .limit(1);
+        if (!membership && targetBatch.creatorUid !== req.profile!.uid && !isStaffPoster) {
+          if (targetBatch.privacy === 'friends') {
+            return res.status(403).json({ error: 'Join this friends-only batch group first before posting inside it.' });
           }
+          // Public / occupational batch: auto-enroll authenticated user seamlessly
+          await db.insert(batchGroupMembers).values({
+            groupId: batchGroupId,
+            userUid: req.profile!.uid,
+            role: 'member',
+            addedByUid: req.profile!.uid,
+            status: 'active',
+          });
         }
       }
 
@@ -6416,9 +6424,23 @@ ${combinedSourceText}`;
         const videoUrl = sanitizeSafeUrl(b.videoUrl);
         const isPinned = Boolean(b.isPinned);
         const publishAs = b.publishAs === 'self' ? 'self' : 'official';
+        const batchGroupIdRaw = b.batchGroupId ? Number(b.batchGroupId) : null;
+        const batchGroupId =
+          batchGroupIdRaw && Number.isInteger(batchGroupIdRaw) && batchGroupIdRaw > 0 ? batchGroupIdRaw : null;
 
         if (!content && !imageUrl && !videoUrl) {
           return res.status(400).json({ error: 'Write content or attach a photo, reel, or video.' });
+        }
+
+        if (batchGroupId) {
+          const [targetBatch] = await db
+            .select({ id: batchGroups.id })
+            .from(batchGroups)
+            .where(eq(batchGroups.id, batchGroupId))
+            .limit(1);
+          if (!targetBatch) {
+            return res.status(404).json({ error: 'Selected batch group was not found.' });
+          }
         }
 
         let targetAuthorUid = req.profile!.uid;
@@ -6438,6 +6460,7 @@ ${combinedSourceText}`;
             title,
             content: content || title || 'NagrikSewa Official Update',
             topic,
+            batchGroupId,
             imageUrl,
             videoUrl,
             isPinned,
@@ -7896,7 +7919,7 @@ ${combinedSourceText}`;
         filtered = [...filtered].sort((a, b) => b.id - a.id);
       }
 
-      res.json({ categories: cats, products: filtered.map(stripFlipkartUrl) });
+      res.json({ categories: cats, products: filtered.map(stripSourceRefUrl) });
     } catch (error) {
       console.error('Shop catalog failed:', error);
       res.status(500).json({ error: 'Unable to load shop catalog.' });
@@ -7915,7 +7938,7 @@ ${combinedSourceText}`;
       if (!product) {
         return res.status(404).json({ error: 'Product not found.' });
       }
-      res.json({ product: stripFlipkartUrl(product) });
+      res.json({ product: stripSourceRefUrl(product) });
     } catch (error) {
       console.error('Product fetch failed:', error);
       res.status(500).json({ error: 'Unable to load product.' });
@@ -8277,7 +8300,7 @@ ${combinedSourceText}`;
           stockQty: Math.max(0, Math.round(Number(b.stockQty ?? 25))),
           imageUrl: sanitizeSafeUrl(b.imageUrl),
           videoUrl: sanitizeSafeUrl(b.videoUrl),
-          flipkartUrl: sanitizeSafeUrl(b.flipkartUrl),
+          sourceRefUrl: sanitizeSafeUrl(b.sourceRefUrl),
           variantsJson: JSON.stringify(variants.slice(0, 12)),
           highlightsJson: JSON.stringify(highlights.slice(0, 10)),
           isFeatured: Boolean(b.isFeatured),
@@ -8315,7 +8338,7 @@ ${combinedSourceText}`;
       if (b.stockQty !== undefined && !Number.isNaN(Number(b.stockQty))) updates.stockQty = Math.max(0, Math.round(Number(b.stockQty)));
       if (b.imageUrl !== undefined) updates.imageUrl = sanitizeSafeUrl(b.imageUrl);
       if (b.videoUrl !== undefined) updates.videoUrl = sanitizeSafeUrl(b.videoUrl);
-      if (b.flipkartUrl !== undefined) updates.flipkartUrl = sanitizeSafeUrl(b.flipkartUrl);
+      if (b.sourceRefUrl !== undefined) updates.sourceRefUrl = sanitizeSafeUrl(b.sourceRefUrl);
       if (Array.isArray(b.variants)) updates.variantsJson = JSON.stringify(b.variants.slice(0, 12));
       if (typeof b.variantsJson === 'string') updates.variantsJson = b.variantsJson;
       if (Array.isArray(b.highlights)) updates.highlightsJson = JSON.stringify(b.highlights.slice(0, 10));
